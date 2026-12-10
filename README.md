@@ -7,6 +7,12 @@ Android 上的局域网 FTP 服务端：手机开 FTP，同一 Wi-Fi 下的电�
 - minSdk 31（Android 12），targetSdk / compileSdk 37，Java 11
 - 许可：BSD-3-Clause
 
+## 截图
+
+| 服务运行中 | 服务未启动 |
+| --- | --- |
+| <img src="docs/screenshots/01-running.jpg" width="300" alt="服务运行中"> | <img src="docs/screenshots/02-stopped.jpg" width="300" alt="服务未启动"> |
+
 ## 特点
 
 - **按操作细分的权限**：上传、下载、重命名、删除、新建目录分别开关；只读模式下写命令在命令层直接回 550，不依赖客户端自觉。
