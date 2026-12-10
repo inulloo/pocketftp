@@ -1,0 +1,132 @@
+package net.inull.pocketftp
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.apache.ftpserver.FtpServer
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * FTP 服务的进程内状态机：STARTING → RUNNING → STOPPING → STOPPED / ERROR。
+ *
+ * 为什么需要它：FtpServer 的启动/停止是阻塞操作，不能放在主线程；而界面需要实时
+ * 反映“启动中/运行中/停止中/出错”。这里把状态收敛到单例，所有变化统一切回主线程通知 UI。
+ */
+object FtpServerManager {
+
+    /** 服务状态枚举。 */
+    enum class State { STOPPED, STARTING, RUNNING, STOPPING, ERROR }
+
+    /**
+     * 状态快照，供界面一次性读取。
+     *
+     * @property state 当前状态
+     * @property port 当前（或最近一次）使用的端口，0 表示未知
+     * @property error 启动失败原因，仅在 [State.ERROR] 时非空
+     */
+    data class Snapshot(
+        val state: State = State.STOPPED,
+        val port: Int = 0,
+        val error: String? = null,
+    )
+
+    /** 主线程 Handler：所有回调都在主线程执行。 */
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** 监听器列表；用写时复制避免遍历时并发修改。 */
+    private val listeners = CopyOnWriteArrayList<(Snapshot) -> Unit>()
+
+    @Volatile
+    private var current = Snapshot()
+        private set
+
+    /** 当前运行的 FtpServer 实例；非 RUNNING 时为 null。 */
+    @Volatile
+    private var server: FtpServer? = null
+
+    /**
+     * 启动服务（幂等）。
+     *
+     * 已在启动/运行/停止流程中时直接返回，避免重复 start 造成端口占用。
+     * 真正的构建与 start 放在后台线程，完成后通过 [publish] 通知。
+     *
+     * @param config 本次启动使用的配置
+     */
+    @Synchronized
+    fun start(config: FtpConfig) {
+        if (current.state == State.STARTING ||
+            current.state == State.RUNNING ||
+            current.state == State.STOPPING
+        ) {
+            return
+        }
+        publish(Snapshot(State.STARTING, config.port))
+        Thread({
+            try {
+                val built = FtpServerBuilder.build(config)
+                built.start()
+                server = built
+                publish(Snapshot(State.RUNNING, config.port))
+            } catch (t: Throwable) {
+                // 端口占用、权限异常等都在这里收敛成 ERROR，附上可读原因
+                server = null
+                publish(Snapshot(State.ERROR, config.port, t.message ?: t.javaClass.simpleName))
+            }
+        }, "ftp-server-start").start()
+    }
+
+    /**
+     * 停止服务（幂等）。
+     *
+     * 没有运行中的实例时直接回到 STOPPED；stop 本身可能阻塞，放到后台线程执行。
+     */
+    @Synchronized
+    fun stop() {
+        val running = server
+        if (running == null) {
+            publish(Snapshot())
+            return
+        }
+        publish(Snapshot(State.STOPPING, current.port))
+        Thread({
+            try {
+                running.stop()
+            } finally {
+                // 无论 stop 是否抛异常，都要清空引用并回到 STOPPED
+                server = null
+                publish(Snapshot())
+            }
+        }, "ftp-server-stop").start()
+    }
+
+    /** 读取当前状态快照（线程安全，可在任意线程调用）。 */
+    fun snapshot(): Snapshot = current
+
+    /**
+     * 注册状态监听器，注册时立即回调一次当前状态。
+     *
+     * @param listener 状态变化回调（主线程执行）
+     */
+    fun addListener(listener: (Snapshot) -> Unit) {
+        listeners.add(listener)
+        listener(current)
+    }
+
+    /** 注销状态监听器；界面销毁时必须调用，避免泄漏。 */
+    fun removeListener(listener: (Snapshot) -> Unit) {
+        listeners.remove(listener)
+    }
+
+    /**
+     * 更新状态并异步通知所有监听器。
+     *
+     * @param next 新状态快照
+     */
+    private fun publish(next: Snapshot) {
+        current = next
+        mainHandler.post {
+            listeners.forEach { it(next) }
+        }
+    }
+}
+

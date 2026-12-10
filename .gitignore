@@ -1,0 +1,38 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# 签名与本地密钥（严禁入库）
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+
+# IDE / 构建器缓存
+/.idea/
+.kotlin/
+
+# 构建产物
+*.apk
+*.aab
+*.ap_
+*.log
+
+# 本地协作文档：只留本地，不入库
+AGENTS.md
+
+# 生成物：release 输出元数据
+app/release/
