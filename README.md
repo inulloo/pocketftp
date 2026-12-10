@@ -62,4 +62,3 @@ cd D:\workspaces\android\FtpServer\alpha1
 - 未实现：TLS/FTPS、每用户独立根目录、限速、实时连接数、开机自启。
 - 需要“所有文件访问权限”才能读写任意目录，这是 Android 11+ 的限制。
 
-更多细节见 [AGENTS.md](AGENTS.md)。
