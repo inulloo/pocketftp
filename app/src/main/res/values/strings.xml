@@ -65,6 +65,8 @@
     <string name="app_version_format">版本 %1$s</string>
     <string name="app_developer">inulloo</string>
     <string name="about_developer_format">开发者：%1$s</string>
+    <string name="project_url">https://github.com/inulloo/pocketftp</string>
+    <string name="about_github_format">GitHub：%1$s</string>
     <string name="about_copyright">© 2026 inulloo · 基于 BSD-3-Clause 许可发布</string>
     <string name="open_source_licenses">开源许可</string>
     <string name="close">关闭</string>
@@ -74,6 +76,8 @@
     <string name="network_wifi">Wi‑Fi</string>
     <string name="network_mobile">移动数据</string>
 </resources>
+
+
 
 
 

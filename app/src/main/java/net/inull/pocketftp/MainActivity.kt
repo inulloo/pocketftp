@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.method.LinkMovementMethod
+import android.text.util.Linkify
 import android.view.View
 import android.view.WindowManager
 import android.widget.AdapterView
@@ -340,6 +342,12 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.app_version_format, versionName())
         view.findViewById<TextView>(R.id.tvAboutDeveloper).text =
             getString(R.string.about_developer_format, getString(R.string.app_developer))
+        // GitHub 地址：整行显示，只有 URL 片段可点（Linkify 打开浏览器）
+        view.findViewById<TextView>(R.id.tvAboutGithub).apply {
+            text = getString(R.string.about_github_format, getString(R.string.project_url))
+            Linkify.addLinks(this, Linkify.WEB_URLS)
+            movementMethod = LinkMovementMethod.getInstance()
+        }
         AlertDialog.Builder(this)
             .setTitle(R.string.about_title)
             .setView(view)
@@ -772,6 +780,7 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }
+
 
 
 

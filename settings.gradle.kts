@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ftpserver"
+rootProject.name = "PocketFTP"
 include(":app")

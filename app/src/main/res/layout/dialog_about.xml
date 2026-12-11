@@ -22,6 +22,15 @@
         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
     <TextView
+        android:id="@+id/tvAboutGithub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textSize="14sp"
+        android:textColor="?attr/colorPrimary" />
+
+    <TextView
         android:id="@+id/tvAboutCopyright"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
