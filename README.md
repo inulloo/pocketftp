@@ -20,6 +20,8 @@ Android 上的局域网 FTP 服务端：手机开 FTP，同一 Wi-Fi 下的电�
 - **保持亮屏**：仅服务运行时生效，防止息屏断连（无法点亮已黑屏）。
 - **网络绑定**：多网卡下拉直接选访问地址，启动后只监听选中网卡的 IP。
 - **匿名 + 单用户**：匿名为可选开关，权限全局共用。
+- **传输可视化**：通知栏与主界面状态行显示“在线 N 人”，上传/下载时带文件名；由 `TransferMonitor`（Ftplet）统计，文件名只取最后一段，不暴露完整路径。
+- **启动前端口预检**：端口被占用时直接提示“端口 X 已被占用，请换一个端口或先停止占用它的应用”，不会先进入 STARTING 再失败。
 
 ## 架构
 
@@ -27,17 +29,19 @@ Kotlin + AppCompat + Material3，Views 方案（非 Compose）。服务端核心
 
 | 组件 | 职责 |
 | --- | --- |
-| `MainActivity` | 单页 UI：网络选择、端口、根目录、账号、权限勾选、保持亮屏、启停；显示 `ftp://ip:port` |
+| `MainActivity` | 薄 UI：控件绑定、渲染与点击分发；配置交给 `ConfigStore`，网络枚举 `NetworkPicker`，校验 `ConfigValidator`，对话框 `Dialogs` |
 | `FtpService` | `specialUse` 前台服务，持 WakeLock / WifiLock 保活，通知栏可停止 |
-| `FtpServerManager` | 进程内状态机 STOPPED / STARTING / RUNNING / STOPPING / ERROR |
+| `FtpServerManager` | 进程内状态机 STOPPED / STARTING / RUNNING / STOPPING / ERROR；`Snapshot` 携带 `clients` / `transferName` / `transferUploading` |
+| `TransferMonitor` | `DefaultFtplet` 钩子：统计在线连接数与当前上传/下载文件名 |
+| `PortGuard` | 启动前 `bind` 探测端口占用（`reuseAddress=true`，只挡“有人在监听”） |
 
-外围：`FtpServerBuilder` 装配服务，`FtpConfig` / `FtpPermissions` 负责配置持久化与权限派生，`SimpleUserManager` 管账号（单用户 + 可选匿名），`AndroidFileSystem` 复用 `NativeFileSystemFactory` 做越界防护，`PermissionedCommandFactory` 按权限拦截写命令并返回 550。
+外围：`FtpServerBuilder` 装配服务，`ConfigStore` 是 `ftp_server` 的唯一读写入口，`FtpConfig` / `FtpPermissions` 负责配置模型与权限派生，`SimpleUserManager` 管账号（单用户 + 可选匿名），`AndroidFileSystem` 复用 `NativeFileSystemFactory` 做越界防护，`PermissionedCommandFactory` 按权限拦截写命令并返回 550。
 
 ## 怎么用
 
 **配置**：在 App 里选网络，填端口、最大连接数、欢迎语、根目录、用户名密码，设匿名开关，在权限对话框勾选上传 / 下载 / 重命名 / 删除 / 新建目录，然后点“启动服务”。
 
-**连接**：界面显示 `ftp://手机IP:2121`，电脑用 FileZilla 或资源管理器连接即可。端口默认 2121，客户端必须显式指定；首次安装默认匿名只读，要写入需手动取消只读；根目录选 `/sdcard` 需授予“所有文件访问权限”。
+**连接**：界面显示 `ftp://手机IP:2121`，电脑用 FileZilla 或资源管理器连接即可；有人连上后状态行变为“运行中 · 在线 N 人”，上传/下载时通知栏会带上文件名。端口默认 2121，客户端必须显式指定；首次安装默认匿名只读，要写入需手动取消只读；根目录选 `/sdcard` 需授予“所有文件访问权限”。
 
 **场景**：免数据线在电脑与手机间互传照片文档；给电视盒子挂载播放，不必先拷 U 盘；临时分享文件给同网同事，不走微信或网盘；平板借此访问手机目录，近似外挂存储。
 
@@ -53,7 +57,7 @@ cd D:\workspaces\android\FtpServer\alpha1
 .\gradlew.bat assembleDebug
 ```
 
-产物 `app/build/outputs/apk/debug/PocketFTP-<versionName>-debug.apk`。release 产物为 unsigned，需自行 `apksigner sign --ks <keystore>`；同一包名升级必须使用同一证书，否则 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。
+产物 `app/build/outputs/apk/debug/PocketFTP-<versionName>-debug.apk`。单元测试：`.\gradlew.bat testDebugUnitTest`（20 个，覆盖配置校验、网络枚举、权限派生、端口预检）。release 产物为 unsigned，需自行 `apksigner sign --ks <keystore>`；同一包名升级必须使用同一证书，否则 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。
 
 ## 下载
 
@@ -65,6 +69,7 @@ cd D:\workspaces\android\FtpServer\alpha1
 
 ## 已知限制
 
-- 未实现：TLS/FTPS、每用户独立根目录、限速、实时连接数、开机自启。
+- 未实现：TLS/FTPS、每用户独立根目录、限速、开机自启、PASV 段/空闲超时的可视化配置。
 - 需要“所有文件访问权限”才能读写任意目录，这是 Android 11+ 的限制。
+- 端口预检只挡“有人正在监听”，不挡 TIME_WAIT 残留；刚停止就重启一般不会误报。
 

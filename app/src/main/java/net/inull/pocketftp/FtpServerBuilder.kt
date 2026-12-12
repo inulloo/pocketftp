@@ -85,12 +85,14 @@ internal object FtpServerBuilder {
 
         // 6) 连接/传输监视：只读统计，不参与放行判断
         if (monitor != null) {
-            // 注意：FtpServerContext.dispose() 会对该 Map 调 clear()，必须是可变 Map`n            factory.setFtplets(hashMapOf<String, Ftplet>("transfer-monitor" to monitor))
+            // 注意：FtpServerContext.dispose() 会对该 Map 调 clear()，必须是可变 Map
+            factory.setFtplets(hashMapOf<String, Ftplet>("transfer-monitor" to monitor))
         }
 
         return factory.createServer()
     }
 }
+
 
 
 
