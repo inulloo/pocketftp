@@ -3,7 +3,7 @@
 Android 上的局域网 FTP 服务端：手机开 FTP，同一 Wi-Fi 下的电脑、平板、电视盒子可直接读写手机目录，无需装客户端。
 
 - 包名：`net.inull.pocketftp`
-- 版本：`0.3.0.7`（versionCode 3）
+- 版本：`0.4.0.0`（versionCode 3）
 - minSdk 31（Android 12），targetSdk / compileSdk 37，Java 11
 - 许可：BSD-3-Clause
 
@@ -57,7 +57,7 @@ cd D:\workspaces\android\FtpServer\alpha1
 .\gradlew.bat assembleDebug
 ```
 
-产物 `app/build/outputs/apk/debug/PocketFTP-<versionName>-debug.apk`。单元测试：`.\gradlew.bat testDebugUnitTest`（20 个，覆盖配置校验、网络枚举、权限派生、端口预检）。release 产物为 unsigned，需自行 `apksigner sign --ks <keystore>`；同一包名升级必须使用同一证书，否则 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。
+产物 `app/build/outputs/apk/debug/PocketFTP-<versionName>-debug.apk`。单元测试：`.\gradlew.bat testDebugUnitTest`（20 个，覆盖配置校验、网络枚举、权限派生、端口预检）。release 产物默认 unsigned，需自行 `apksigner sign --ks <keystore>`（发布页附件已用自签名证书签名）；同一包名升级必须使用同一证书，否则 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。
 
 ## 下载
 
@@ -72,4 +72,5 @@ cd D:\workspaces\android\FtpServer\alpha1
 - 未实现：TLS/FTPS、每用户独立根目录、限速、开机自启、PASV 段/空闲超时的可视化配置。
 - 需要“所有文件访问权限”才能读写任意目录，这是 Android 11+ 的限制。
 - 端口预检只挡“有人正在监听”，不挡 TIME_WAIT 残留；刚停止就重启一般不会误报。
+
 
