@@ -71,7 +71,7 @@ class FtpService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification())
         acquireWakeLock()
         acquireWifiLock()
-        val config = FtpConfig.load(this)
+        val config = ConfigStore(this).load()
         applyScreenLock(config.keepScreenOn)
         FtpServerManager.start(config)
         ftpRunning = true
