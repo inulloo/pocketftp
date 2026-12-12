@@ -210,7 +210,11 @@ class MainActivity : AppCompatActivity() {
                 setInputsEnabled(false)
             }
             FtpServerManager.State.RUNNING -> {
-                tvStatus.text = getString(R.string.status_running)
+                tvStatus.text = if (snapshot.clients > 0) {
+                    getString(R.string.status_running_clients, snapshot.clients)
+                } else {
+                    getString(R.string.status_running)
+                }
                 btnToggle.text = getString(R.string.stop_server)
                 setInputsEnabled(false)
             }
@@ -219,7 +223,12 @@ class MainActivity : AppCompatActivity() {
                 btnToggle.text = getString(R.string.stop_server)
             }
             FtpServerManager.State.ERROR -> {
-                tvStatus.text = getString(R.string.status_error, snapshot.error ?: "unknown")
+                val error = snapshot.error.orEmpty()
+                tvStatus.text = if (error.startsWith(FtpServerManager.ERROR_PORT_IN_USE)) {
+                    getString(R.string.error_port_in_use, snapshot.port)
+                } else {
+                    getString(R.string.status_error, error.ifEmpty { "unknown" })
+                }
                 btnToggle.text = getString(R.string.start_server)
                 setInputsEnabled(true)
             }
@@ -444,5 +453,6 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }
+
 
 

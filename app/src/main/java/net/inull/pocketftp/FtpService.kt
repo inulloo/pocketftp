@@ -37,6 +37,17 @@ class FtpService : Service() {
     /** 是否已由 [FtpServerManager] 启动 FTP。为 false 时说明本实例只是个“空壳”，不应持锁。 */
     private var ftpRunning = false
 
+    /** 状态监听：运行中把在线人数/传输文件刷进常驻通知。 */
+    private val stateListener: (FtpServerManager.Snapshot) -> Unit = { snapshot ->
+        if (ftpRunning) updateNotification(snapshot)
+    }
+
+    /** 注册状态监听（服务创建时一次）。 */
+    override fun onCreate() {
+        super.onCreate()
+        FtpServerManager.addListener(stateListener)
+    }
+
     /** 该服务不提供绑定。 */
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -91,6 +102,7 @@ class FtpService : Service() {
 
     /** 服务销毁：停 FTP 并释放全部锁，防止资源泄漏（尤其是屏幕锁）。 */
     override fun onDestroy() {
+        FtpServerManager.removeListener(stateListener)
         FtpServerManager.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
@@ -102,7 +114,9 @@ class FtpService : Service() {
     }
 
     /** 构建常驻通知：点击回到界面，附“停止”动作。 */
-    private fun buildNotification(): Notification {
+    private fun buildNotification(
+        snapshot: FtpServerManager.Snapshot = FtpServerManager.snapshot(),
+    ): Notification {
         val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
@@ -112,12 +126,37 @@ class FtpService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(getString(R.string.notification_title))
-            .setContentText(getString(R.string.notification_text))
+            .setContentText(statusText(snapshot))
             .setOngoing(true)
             .setContentIntent(openIntent)
             .addAction(0, getString(R.string.notification_stop), stopIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
+    }
+
+    /** 通知正文：有传输优先显示文件，其次在线人数，最后是默认文案。 */
+    private fun statusText(snapshot: FtpServerManager.Snapshot): String {
+        val name = snapshot.transferName
+        val direction = if (snapshot.transferUploading) {
+            R.string.transfer_upload
+        } else {
+            R.string.transfer_download
+        }
+        return when {
+            name != null && snapshot.clients > 0 -> getString(
+                R.string.notification_text_transfer,
+                snapshot.clients,
+                getString(direction, name),
+            )
+            snapshot.clients > 0 -> getString(R.string.notification_text_clients, snapshot.clients)
+            else -> getString(R.string.notification_text)
+        }
+    }
+
+    /** 运行中刷新常驻通知（人数/文件名变化时调用）。 */
+    private fun updateNotification(snapshot: FtpServerManager.Snapshot) {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(NOTIFICATION_ID, buildNotification(snapshot))
     }
 
     /** 创建低优先级通知渠道（API 26+ 必需）。 */
@@ -206,4 +245,5 @@ class FtpService : Service() {
         }
     }
 }
+
 

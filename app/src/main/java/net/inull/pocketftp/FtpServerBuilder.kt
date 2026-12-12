@@ -5,6 +5,7 @@ import org.apache.ftpserver.DataConnectionConfigurationFactory
 import org.apache.ftpserver.FtpServer
 import org.apache.ftpserver.FtpServerFactory
 import org.apache.ftpserver.command.CommandFactoryFactory
+import org.apache.ftpserver.ftplet.Ftplet
 import org.apache.ftpserver.listener.ListenerFactory
 import org.apache.ftpserver.message.MessageResourceFactory
 
@@ -36,7 +37,7 @@ internal object FtpServerBuilder {
      * @param config 界面当前生效的配置（含权限快照）
      * @return 尚未启动的 FtpServer 实例
      */
-    fun build(config: FtpConfig): FtpServer {
+    fun build(config: FtpConfig, monitor: TransferMonitor? = null): FtpServer {
         val permissions = config.permissions
         val factory = FtpServerFactory()
 
@@ -82,7 +83,15 @@ internal object FtpServerBuilder {
         val messages = MessageResourceFactory().createMessageResource()
         factory.setMessageResource(WelcomeMessageResource(messages, config.welcome))
 
+        // 6) 连接/传输监视：只读统计，不参与放行判断
+        if (monitor != null) {
+            // 注意：FtpServerContext.dispose() 会对该 Map 调 clear()，必须是可变 Map`n            factory.setFtplets(hashMapOf<String, Ftplet>("transfer-monitor" to monitor))
+        }
+
         return factory.createServer()
     }
 }
+
+
+
 

@@ -75,7 +75,17 @@
     <string name="network_label">网络</string>
     <string name="network_wifi">Wi‑Fi</string>
     <string name="network_mobile">移动数据</string>
+    <!-- A：运行状态与传输可视化 -->
+    <string name="status_running_clients">运行中 · 在线 %1$d 人</string>
+    <string name="notification_text_clients">在线 %1$d 人</string>
+    <string name="notification_text_transfer">在线 %1$d 人 · %2$s</string>
+    <string name="transfer_upload">上传 %1$s</string>
+    <string name="transfer_download">下载 %1$s</string>
+    <!-- C：端口占用提示 -->
+    <string name="error_port_in_use">端口 %1$d 已被占用，请换一个端口或先停止占用它的应用</string>
+
 </resources>
+
 
 
 

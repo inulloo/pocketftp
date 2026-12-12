@@ -17,6 +17,9 @@ object FtpServerManager {
     /** 服务状态枚举。 */
     enum class State { STOPPED, STARTING, RUNNING, STOPPING, ERROR }
 
+    /** 端口占用的错误前缀；界面据此换成本地化文案。 */
+    const val ERROR_PORT_IN_USE = "PORT_IN_USE"
+
     /**
      * 状态快照，供界面一次性读取。
      *
@@ -28,6 +31,12 @@ object FtpServerManager {
         val state: State = State.STOPPED,
         val port: Int = 0,
         val error: String? = null,
+        /** 当前在线连接数（含未登录连接）。 */
+        val clients: Int = 0,
+        /** 正在传输的文件名；空闲时为 null。 */
+        val transferName: String? = null,
+        /** 正在传输的方向：true 上传、false 下载。 */
+        val transferUploading: Boolean = false,
     )
 
     /** 主线程 Handler：所有回调都在主线程执行。 */
@@ -62,8 +71,21 @@ object FtpServerManager {
         }
         publish(Snapshot(State.STARTING, config.port))
         Thread({
+            if (!PortGuard.isAvailable(config.port, config.bindAddress)) {
+                publish(Snapshot(State.ERROR, config.port, "${ERROR_PORT_IN_USE}:${config.port}"))
+                return@Thread
+            }
+            val monitor = TransferMonitor { count, name, uploading ->
+                publish(
+                    current.copy(
+                        clients = count,
+                        transferName = name,
+                        transferUploading = uploading,
+                    )
+                )
+            }
             try {
-                val built = FtpServerBuilder.build(config)
+                val built = FtpServerBuilder.build(config, monitor)
                 built.start()
                 server = built
                 publish(Snapshot(State.RUNNING, config.port))
@@ -90,7 +112,9 @@ object FtpServerManager {
         publish(Snapshot(State.STOPPING, current.port))
         Thread({
             try {
-                running.stop()
+                running.stop()// 库内部 dispose 可能抛异常，不能让它杀掉进程
+            } catch (_: Throwable) {
+                // 忽略：服务对象已不可用，下面统一回到 STOPPED
             } finally {
                 // 无论 stop 是否抛异常，都要清空引用并回到 STOPPED
                 server = null
@@ -129,4 +153,8 @@ object FtpServerManager {
         }
     }
 }
+
+
+
+
 
