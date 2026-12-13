@@ -106,7 +106,8 @@ object FtpServerManager {
     fun stop() {
         val running = server
         if (running == null) {
-            publish(Snapshot())
+            // 启动失败（ERROR）时保留错误供界面展示；其余情况回到 STOPPED
+            if (current.state != State.ERROR) publish(Snapshot())
             return
         }
         publish(Snapshot(State.STOPPING, current.port))
@@ -116,9 +117,9 @@ object FtpServerManager {
             } catch (_: Throwable) {
                 // 忽略：服务对象已不可用，下面统一回到 STOPPED
             } finally {
-                // 无论 stop 是否抛异常，都要清空引用并回到 STOPPED
+                // 无论 stop 是否抛异常，都要清空引用；ERROR 保留以便界面显示失败原因
                 server = null
-                publish(Snapshot())
+                if (current.state != State.ERROR) publish(Snapshot())
             }
         }, "ftp-server-stop").start()
     }
@@ -153,6 +154,7 @@ object FtpServerManager {
         }
     }
 }
+
 
 
 

@@ -11,7 +11,9 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 
 /**
@@ -37,9 +39,19 @@ class FtpService : Service() {
     /** 是否已由 [FtpServerManager] 启动 FTP。为 false 时说明本实例只是个“空壳”，不应持锁。 */
     private var ftpRunning = false
 
-    /** 状态监听：运行中把在线人数/传输文件刷进常驻通知。 */
+    /** 状态监听：运行中把在线人数/传输文件刷进常驻通知；启动失败则撤下通知。 */
     private val stateListener: (FtpServerManager.Snapshot) -> Unit = { snapshot ->
-        if (ftpRunning) updateNotification(snapshot)
+        if (ftpRunning) {
+            updateNotification(snapshot)
+            if (snapshot.state == FtpServerManager.State.ERROR) {
+                // 启动失败：不保留常驻通知，用 Toast 告知原因；界面同步显示错误
+                ftpRunning = false
+                applyScreenLock(false)
+                cancelNotification()
+                Toast.makeText(this, errorText(snapshot), Toast.LENGTH_LONG).show()
+                stopSelf()
+            }
+        }
     }
 
     /** 注册状态监听（服务创建时一次）。 */
@@ -74,6 +86,7 @@ class FtpService : Service() {
             ftpRunning = false
             applyScreenLock(false)
             FtpServerManager.stop()
+            cancelNotification()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -103,6 +116,7 @@ class FtpService : Service() {
     /** 服务销毁：停 FTP 并释放全部锁，防止资源泄漏（尤其是屏幕锁）。 */
     override fun onDestroy() {
         FtpServerManager.removeListener(stateListener)
+        cancelNotification()
         FtpServerManager.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
@@ -125,7 +139,13 @@ class FtpService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(getString(R.string.notification_title))
+            .setContentTitle(
+                when (snapshot.state) {
+                    FtpServerManager.State.STARTING -> getString(R.string.notification_title_starting)
+                    FtpServerManager.State.ERROR -> getString(R.string.notification_title_error)
+                    else -> getString(R.string.notification_title)
+                }
+            )
             .setContentText(statusText(snapshot))
             .setOngoing(true)
             .setContentIntent(openIntent)
@@ -143,6 +163,9 @@ class FtpService : Service() {
             R.string.transfer_download
         }
         return when {
+            snapshot.state == FtpServerManager.State.STARTING ->
+                getString(R.string.notification_text_starting)
+            snapshot.state == FtpServerManager.State.ERROR -> errorText(snapshot)
             name != null && snapshot.clients > 0 -> getString(
                 R.string.notification_text_transfer,
                 snapshot.clients,
@@ -151,6 +174,27 @@ class FtpService : Service() {
             snapshot.clients > 0 -> getString(R.string.notification_text_clients, snapshot.clients)
             else -> getString(R.string.notification_text)
         }
+    }
+
+    /** 错误文案：端口占用走专用文案，其余原样透出。 */
+    private fun errorText(snapshot: FtpServerManager.Snapshot): String {
+        val error = snapshot.error ?: return getString(R.string.notification_text)
+        return if (error.startsWith(FtpServerManager.ERROR_PORT_IN_USE)) {
+            getString(R.string.error_port_in_use, snapshot.port)
+        } else {
+            getString(R.string.status_error, error)
+        }
+    }
+
+    /**
+     * 撤下常驻通知。
+     *
+     * 运行中更新走 `NotificationManager.notify()`，这会把前台通知退化成普通通知；
+     * 仅靠 `stopSelf()` 系统不会回收，必须显式退前台并按 id 取消。
+     */
+    private fun cancelNotification() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
     }
 
     /** 运行中刷新常驻通知（人数/文件名变化时调用）。 */
@@ -245,5 +289,8 @@ class FtpService : Service() {
         }
     }
 }
+
+
+
 
 

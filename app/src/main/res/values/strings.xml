@@ -32,7 +32,10 @@
     <string name="notification_channel">FTP 服务</string>
     <string name="notification_channel_desc">FTP 服务运行状态</string>
     <string name="notification_title">FTP 服务运行中</string>
+    <string name="notification_title_starting">FTP 正在启动…</string>
+    <string name="notification_title_error">FTP 启动失败</string>
     <string name="notification_text">FTP 服务运行中，点按返回应用</string>
+    <string name="notification_text_starting">正在绑定端口，请稍候</string>
     <string name="notification_stop">停止</string>
     <string name="error_invalid_port">端口需在 1024–65535 之间</string>
     <string name="error_invalid_max_connections">最大连接数不能为负数</string>
