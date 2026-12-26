@@ -72,6 +72,10 @@ cd D:\workspaces\android\FtpServer\alpha1
 
 从仓库 Releases 页面下载签名 APK（附 SHA-256），或自行构建。签名密钥不随仓库分发。
 
+## 应用图标
+
+当前图标为 [google icons/1.png](..\google%20icons\1.png)（深海军蓝圆角底 + 青色文件夹 + 橙色服务器/文件夹 + 青/橙双箭头）。
+由 `..\icons\make-appicon-google1.ps1` 生成：自适应图标背景 `ic_launcher_background.png` 为边缘采样纯色 `#203E5D`、前景 `ic_launcher_foreground.png` 为整图缩至 72/108 安全区（0.667，透明圆角露背景）；传统 `ic_launcher.png` / `ic_launcher_round.png` 覆盖 mdpi–xxxhdpi 五档。预览见 `..\icons\google1-ic-preview-512.png`、`google1-contact.png`。上一版 20 号图与 `make-appicon-20.ps1` 保留，可随时回滚。
 ## 许可证
 
 本项目基于 [BSD 3-Clause](LICENSE) 发布。依赖：Apache FtpServer / MINA / Commons Net（Apache-2.0）、SLF4J（MIT）、JSch（Revised BSD，含 jzlib Revised BSD、jBCrypt ISC）、BouncyCastle（Bouncy Castle Licence）、AndroidX / Material（Apache-2.0）；完整清单与许可链接见应用内「关于 → 开源许可」。
@@ -82,4 +86,5 @@ cd D:\workspaces\android\FtpServer\alpha1
 - 客户端 SFTP：私钥认证已在真机验证（root + OpenSSH 私钥连接 RP4b，列目录 20 项，主机公钥 TOFU 写入 `files/known_hosts`）；连接失败原因同时写入底部 FTP 日志。私钥**带口令**时的输入框尚未提供（无口令私钥可用）。保存私钥时会把**私钥文件名**记入站点（`sites.dat` 第 13 列 `keyName`），编辑该站点时显示「已保存私钥 (文件名)」；此前保存的旧站点没有文件名记录，显示「已保存私钥」，重新选择一次私钥文件后即可显示文件名。
 - 需「所有文件访问权限」才能读写任意目录（Android 11+ 限制）。
 - 端口预检只挡「有人正在监听」，不挡 TIME_WAIT 残留。
+
 
