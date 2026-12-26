@@ -12,8 +12,8 @@ android {
         applicationId = "net.inull.pocketftp"
         minSdk = 31
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.4.0.2"
+        versionCode = 5
+        versionName = "0.6.2.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -65,10 +65,15 @@ dependencies {
     implementation(libs.ftpserver.core)
     implementation(libs.mina.core)
     implementation(libs.slf4j.simple)
+    implementation(libs.commons.net)
+    implementation(libs.jsch)
+    implementation(libs.bcprov)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 }
+
+
 
 
 

@@ -11,6 +11,9 @@ constraintlayout = "2.1.4"
 ftpserver = "1.2.1"
 mina = "2.2.4"
 slf4j = "2.0.16"
+commonsNet = "3.11.1"
+jsch = "0.2.21"
+bcprov = "1.78.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -24,6 +27,11 @@ androidx-constraintlayout = { group = "androidx.constraintlayout", name = "const
 ftpserver-core = { group = "org.apache.ftpserver", name = "ftpserver-core", version.ref = "ftpserver" }
 mina-core = { group = "org.apache.mina", name = "mina-core", version.ref = "mina" }
 slf4j-simple = { group = "org.slf4j", name = "slf4j-simple", version.ref = "slf4j" }
+commons-net = { group = "commons-net", name = "commons-net", version.ref = "commonsNet" }
+jsch = { group = "com.github.mwiede", name = "jsch", version.ref = "jsch" }
+bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bcprov" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+
+

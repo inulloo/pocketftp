@@ -1,8 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="8dp">
+
+        <TextView
+            android:id="@+id/btnMore"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/menu_more"
+            android:focusable="true"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="8dp"
+            android:text="@string/menu_more_glyph"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/tabMode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        app:tabIndicatorFullWidth="true"
+        app:tabMode="fixed">
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/tab_server" />
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/tab_client" />
+    </com.google.android.material.tabs.TabLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/main"
+    android:id="@+id/serverScroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
@@ -17,18 +75,6 @@
         android:paddingEnd="16dp"
         android:paddingBottom="24dp">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="4dp"
-            android:gravity="center"
-            android:letterSpacing="0.08"
-            android:text="@string/app_title"
-            android:textAppearance="?attr/textAppearanceHeadlineMedium"
-            android:textSize="16sp"
-            android:textColor="?attr/colorPrimary"
-            android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
@@ -39,13 +85,6 @@
             android:textStyle="bold"
             android:id="@+id/tvStatus" />
 
-        <Spinner
-            android:id="@+id/spNetwork"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:minHeight="40dp" />
-
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -53,17 +92,34 @@
             android:text="@string/section_server"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
-
-        <EditText
-            android:id="@+id/etPort"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:hint="@string/label_port"
-            android:inputType="number"
-            android:maxLength="5"
-            android:minHeight="40dp"
-            android:textSize="16sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Spinner
+                android:id="@+id/spNetwork"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="40dp" />
+
+            <EditText
+                android:id="@+id/etPort"
+                android:layout_width="88dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:hint="@string/label_port"
+                android:inputType="number"
+                android:maxLength="5"
+                android:minHeight="40dp"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+
+
 
         <EditText
             android:id="@+id/etMaxConnections"
@@ -238,32 +294,20 @@
             android:layout_marginTop="10dp"
             android:text="@string/start_server" />
 
-        <TextView
-            android:id="@+id/tvAbout"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="14dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:text="@string/about"
-            android:textColor="?attr/colorPrimary"
-            android:textSize="12sp" />
 
     </LinearLayout>
 </ScrollView>
+        <include
+            android:id="@+id/clientPanel"
+            layout="@layout/view_client"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+    </FrameLayout>
 
-
-
-
-
-
-
-
-
-
-
-
-
+    <include
+        android:id="@+id/logPanel"
+        layout="@layout/view_log_panel" />
+</LinearLayout>
 
 

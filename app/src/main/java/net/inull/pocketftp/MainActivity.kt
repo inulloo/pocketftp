@@ -17,12 +17,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import java.io.File
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.tabs.TabLayout
 
 /**
  * 单页配置 + 启停 FTP 服务（薄 UI 层）。
@@ -51,7 +55,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnToggle: Button
     private lateinit var btnChooseRoot: Button
     private lateinit var btnAllFiles: Button
-    private lateinit var tvAbout: TextView
+    private lateinit var btnMore: TextView
     private lateinit var tvKeepAlive: TextView
     private lateinit var cbKeepScreenOn: CheckBox
 
@@ -66,6 +70,32 @@ class MainActivity : AppCompatActivity() {
     /** 顶部“网络/访问地址”下拉框的绑定器。 */
     private lateinit var networkPicker: NetworkPicker
 
+    /** FTP CLIENT 选项卡与底部共享日志面板。 */
+    private var clientTab: ClientTab? = null
+    private var logPanel: LogPanel? = null
+
+    /** 客户端“上传”用的系统文件选择器（支持多选）。 */
+    private val uploadPicker =
+        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) clientTab?.onUploadPicked(uris)
+        }
+
+    /** 选择 SFTP 私钥文件（任意文件，读取 PEM/OpenSSH 文本）。 */
+    private val keyPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                try {
+                    val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                        ?: throw java.io.IOException(getString(R.string.site_err_key_read))
+                    if (text.isBlank()) throw java.io.IOException(getString(R.string.site_err_key_read))
+                    val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "private key"
+                    clientTab?.onKeyPicked(text, name)
+                } catch (t: Throwable) {
+                    toast(getString(R.string.site_err_key_read) + ": " + (t.message ?: t.javaClass.simpleName))
+                }
+            }
+        }
+
     /** 服务状态回调：状态变化时刷新界面。 */
     private val stateListener: (FtpServerManager.Snapshot) -> Unit = { render(it) }
 
@@ -74,6 +104,11 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 应用内语言：系统 per-app locale 在部分 ROM/重装后不保留，这里用私有偏好兜底恢复
+        val savedLang = getSharedPreferences("app_prefs", MODE_PRIVATE).getString("lang", null)
+        if (savedLang != null && AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore('-').lowercase() != savedLang.substringBefore('-')) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLang))
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
@@ -89,11 +124,62 @@ class MainActivity : AppCompatActivity() {
         wireActions()
         ensureNotificationPermission()
         FtpServerManager.addListener(stateListener)
+        setupTabs()
     }
 
     override fun onDestroy() {
         FtpServerManager.removeListener(stateListener)
+        clientTab?.close()
+        clientTab = null
+        ServerLogBridge.detach()
         super.onDestroy()
+    }
+
+    /** 初始化「FTP SERVER / FTP CLIENT」两个选项卡、客户端页与底部日志面板。 */
+    private fun setupTabs() {
+        val tabMode: TabLayout = findViewById(R.id.tabMode)
+        ServerLogBridge.attach()
+        logPanel = LogPanel(this)
+        clientTab = ClientTab(
+            this,
+            SiteStore(this),
+            CommonsNetFtpClient(),
+            SftpClientEngine(File(filesDir, "known_hosts")),
+            {
+                try {
+                    uploadPicker.launch(arrayOf("*/*"))
+                } catch (t: Throwable) {
+                    toast(getString(R.string.client_transfer_failed, t.message ?: "无法打开文件选择器"))
+                }
+            },
+            {
+                try {
+                    keyPicker.launch(arrayOf("*/*"))
+                } catch (t: Throwable) {
+                    toast(getString(R.string.site_err_key_read) + ": " + (t.message ?: t.javaClass.simpleName))
+                }
+            },
+        )
+        tabMode.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                showTab(tab.position)
+                // 记住用户停留的 Tab：切语言等导致 Activity 重建时保持在同一页
+                getSharedPreferences("app_prefs", MODE_PRIVATE).edit().putInt("tab", tab.position).apply()
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+        // 恢复上次停留的 Tab（首次安装默认 0 = 服务端）
+        val savedTab = getSharedPreferences("app_prefs", MODE_PRIVATE).getInt("tab", 0).coerceIn(0, 1)
+        tabMode.getTabAt(savedTab)?.select()
+        showTab(savedTab)
+    }
+
+    /** 只切换可见性，不重建页面：切到客户端时服务端照常运行。 */
+    private fun showTab(index: Int) {
+        val serverVisible = index == 0
+        findViewById<View>(R.id.serverScroll).visibility = if (serverVisible) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.clientPanel).visibility = if (serverVisible) View.GONE else View.VISIBLE
     }
 
     override fun onResume() {
@@ -121,12 +207,46 @@ class MainActivity : AppCompatActivity() {
         btnToggle = findViewById(R.id.btnToggle)
         btnChooseRoot = findViewById(R.id.btnChooseRoot)
         btnAllFiles = findViewById(R.id.btnAllFiles)
-        tvAbout = findViewById(R.id.tvAbout)
+        btnMore = findViewById(R.id.btnMore)
         tvKeepAlive = findViewById(R.id.tvKeepAlive)
         tvStoragePerm = findViewById(R.id.tvStoragePerm)
         cbKeepScreenOn = findViewById(R.id.cbKeepScreenOn)
     }
 
+    /** 右上角 ⋮ 菜单：About / Language。 */
+    private fun showMoreMenu() {
+        val popup = androidx.appcompat.widget.PopupMenu(this, btnMore)
+        popup.menu.add(0, 1, 0, R.string.menu_about)
+        popup.menu.add(0, 2, 1, R.string.menu_language)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> { Dialogs.about(this); true }
+                2 -> { showLanguageDialog(); true }
+                else -> false
+            }
+        }
+        popup.show()
+    }
+
+    /** 语言选择对话框：简体中文 / English。切换由 AppCompat 持久化并自动重建界面。 */
+    private fun showLanguageDialog() {
+        val tags = arrayOf("zh-CN", "en")
+        val labels = arrayOf(getString(R.string.language_zh), getString(R.string.language_en))
+        val cur = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore('-').lowercase()
+        val selected = if (cur == "en") 1 else 0
+        AlertDialog.Builder(this)
+            .setTitle(R.string.language_title)
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                dialog.dismiss()
+                val tag = tags[which]
+                getSharedPreferences("app_prefs", MODE_PRIVATE).edit().putString("lang", tag).commit()
+                if (AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore('-').lowercase() != tag.substringBefore('-')) {
+                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
     /** 回填持久化配置；只有服务在运行时历史“保持亮屏”才立即生效。 */
     private fun loadConfigIntoViews() {
         val config = store.load()
@@ -167,7 +287,7 @@ class MainActivity : AppCompatActivity() {
                 openFirst(SystemCapabilities.allFilesAccessIntents(packageName))
             }
         }
-        tvAbout.setOnClickListener { Dialogs.about(this) }
+        btnMore.setOnClickListener { showMoreMenu() }
         tvKeepAlive.setOnClickListener {
             Dialogs.keepAlive(
                 activity = this,
@@ -298,7 +418,7 @@ class MainActivity : AppCompatActivity() {
         tvPermissions.text = if (enabled.isEmpty()) {
             getString(R.string.permissions_summary_none)
         } else {
-            enabled.joinToString("、")
+            enabled.joinToString(getString(R.string.list_separator))
         }
     }
 
@@ -453,6 +573,11 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }
+
+
+
+
+
 
 
 

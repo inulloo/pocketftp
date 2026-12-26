@@ -1,10 +1,10 @@
-FTP Server
-Copyright (c) 2026, inull
+掌上 FTP（PocketFTP）
+Copyright (c) 2026, inulloo
 本应用以 BSD 3-Clause 许可发布。
 
 BSD 3-Clause License
 --------------------
-Copyright (c) 2026, inull
+Copyright (c) 2026, inulloo
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -36,7 +36,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ----------
 - Apache FtpServer 1.2.1 — Apache License 2.0
 - Apache MINA 2.2.4 — Apache License 2.0
-- SLF4J 1.7.36 — MIT License
+- SLF4J（slf4j-api / slf4j-simple）2.0.16 — MIT License
+- Apache Commons Net 3.11.1 — Apache License 2.0
+- JSch（com.github.mwiede）0.2.21 — Revised BSD License
+  （其 POM 同时声明内嵌 jzlib：Revised BSD License；jBCrypt：ISC License）
+- Bouncy Castle（bcprov-jdk18on）1.78.1 — Bouncy Castle Licence
 - AndroidX / Jetpack（Activity、AppCompat、Core、ConstraintLayout）— Apache License 2.0
 - Material Components for Android — Apache License 2.0
 
@@ -44,3 +48,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ----------
 Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 MIT License: https://opensource.org/licenses/MIT
+Revised BSD License (JSch): https://github.com/mwiede/jsch/blob/master/LICENSE.txt
+ISC License: https://opensource.org/licenses/ISC
+Bouncy Castle Licence: https://www.bouncycastle.org/licence.html

@@ -87,7 +87,125 @@
     <!-- C：端口占用提示 -->
     <string name="error_port_in_use">端口 %1$d 已被占用，请换一个端口或先停止占用它的应用</string>
 
+
+    <!-- ===== 双选项卡 / 客户端 / 日志 ===== -->
+    <string name="tab_server">FTP 服务端</string>
+    <string name="tab_client">FTP 客户端</string>
+
+    <string name="log_title">FTP 日志</string>
+    <string name="log_title_count">FTP 日志（%1$d）</string>
+    <string name="log_filter_all">全部</string>
+    <string name="log_filter_server">SERVER</string>
+    <string name="log_filter_client">CLIENT</string>
+    <string name="log_copy">复制</string>
+    <string name="log_clear">清空</string>
+    <string name="log_toggle">折叠或展开日志</string>
+    <string name="log_copied">日志已复制</string>
+
+    <string name="client_sites_title">我的站点</string>
+    <string name="client_add_site">＋ 新建</string>
+    <string name="client_sites_hint">点击站点即可连接；密码由系统密钥库加密保存。</string>
+    <string name="client_empty_sites">还没有站点\n点击右上角「新建」添加一个 FTP 服务器</string>
+    <string name="client_site_more">更多操作</string>
+    <string name="client_edit">编辑</string>
+    <string name="client_duplicate">复制</string>
+    <string name="client_delete">删除</string>
+    <string name="client_site_new_title">新建站点</string>
+    <string name="client_site_edit_title">编辑站点</string>
+    <string name="client_connecting">正在连接 %1$s…</string>
+    <string name="client_connect_failed">连接失败：%1$s</string>
+    <string name="client_connected">已连接 %1$s</string>
+    <string name="client_pwd_needed_title">需要输入密码</string>
+    <string name="client_pwd_needed_msg">“%1$s”的保存密码不可用（可能换过设备或重装过应用），请重新输入。</string>
+    <string name="client_site_delete_title">删除站点</string>
+    <string name="client_site_delete_msg">将删除站点“%1$s”及其保存的密码，无法恢复。</string>
+    <string name="client_site_saved">站点已保存</string>
+    <string name="client_site_deleted">站点已删除</string>
+    <string name="client_up">↑ 上级</string>
+    <string name="client_disconnect">断开</string>
+    <string name="client_upload">上传</string>
+    <string name="client_mkdir">新建目录</string>
+    <string name="client_refresh">刷新</string>
+    <string name="client_empty_dir">此目录为空</string>
+    <string name="client_download">下载</string>
+    <string name="client_rename">重命名</string>
+    <string name="client_mkdir_title">新建目录</string>
+    <string name="client_mkdir_hint">目录名称</string>
+    <string name="client_rename_title">重命名为</string>
+    <string name="client_rename_hint">新名称</string>
+    <string name="client_confirm_delete_title">删除确认</string>
+    <string name="client_confirm_delete_msg">确定删除“%1$s”吗？目录必须为空才能删除。</string>
+    <string name="client_downloading">正在下载 %1$s… %2$s</string>
+    <string name="client_uploading">正在上传 %1$s… %2$s</string>
+    <string name="client_downloaded">已下载到 %1$s</string>
+    <string name="client_transfer_done">传输完成：%1$s</string>
+    <string name="client_transfer_cancelled">已取消</string>
+    <string name="client_transfer_failed">传输失败：%1$s</string>
+    <string name="client_busy">正在传输中，请稍候</string>
+    <string name="client_cancel">取消传输</string>
+
+    <string name="site_field_name">名称（如：家里 NAS）</string>
+    <string name="site_field_host">主机（IP 或域名）</string>
+    <string name="site_field_port">端口</string>
+    <string name="site_field_user">用户名</string>
+    <string name="site_field_password">密码</string>
+    <string name="site_field_password_hint">密码留空 = 保持原密码（编辑）或每次连接时询问；由系统密钥库加密保存</string>
+    <string name="site_field_passive">被动模式</string>
+    <string name="site_field_charset">字符集</string>
+    <string name="site_field_remark">备注（可选）</string>
+    <string name="site_save">保存</string>
+    <string name="site_save_connect">保存并连接</string>
+    <string name="site_err_name">名称不能为空且不超过 24 个字</string>
+    <string name="site_err_host">主机不能为空、不能含空格</string>
+    <string name="site_err_port">端口必须是 1–65535</string>
+    <string name="menu_more">更多</string>
+    <string name="menu_more_glyph">⋮</string>
+    <string name="menu_about">关于</string>
+    <string name="menu_language">Language（语言）</string>
+    <string name="language_title">Language / 语言</string>
+    <string name="language_zh">简体中文</string>
+    <string name="language_en">English</string>
+    <string name="client_sort_dirs">排序：目录优先</string>
+    <string name="client_sort_name">排序：名称</string>
+    <string name="client_sort_time">排序：时间</string>
+    <string name="client_dir_summary">%1$d 个文件夹 · %2$d 个文件</string>
+    <string name="client_label_dir">目录</string>
+    <string name="client_refresh_failed">刷新失败</string>
+    <string name="client_open_dir_failed">无法打开目录</string>
+    <string name="client_op_failed">操作失败</string>
+    <string name="client_read_uri_failed">无法读取所选文件</string>
+    <string name="client_upload_partial">已上传 %1$d/%2$d 个，最后一个失败：%3$s</string>
+    <string name="client_upload_multi_done">已上传 %1$d 个文件</string>
+    <string name="site_copy_suffix">%1$s 副本</string>
+    <string name="site_meta_key">私钥认证</string>
+    <string name="site_meta_pwd_saved">密码已保存</string>
+    <string name="site_meta_no_pwd">不保存密码</string>
+    <string name="site_meta_recent">最近 %1$s</string>
+    <string name="time_just_now">刚刚</string>
+    <string name="time_min_ago">%1$d 分钟前</string>
+    <string name="time_hour_ago">%1$d 小时前</string>
+    <string name="time_day_ago">%1$d 天前</string>
+    <string name="log_site_saved">站点“%1$s”已保存（%2$s:%3$d）</string>
+    <string name="log_connecting">正在连接 %1$s（%2$s:%3$d）…</string>
+    <string name="site_field_protocol_ftp">FTP（明文）</string>
+    <string name="site_field_protocol_sftp">SFTP</string>
+    <string name="site_auth_password">密码</string>
+    <string name="site_auth_key">私钥文件</string>
+    <string name="site_pick_key">选择私钥文件…</string>
+    <string name="site_key_keep_hint">已保存私钥（不重新选择则沿用）</string>
+    <string name="site_key_picked">已选择：%1$s</string>
+    <string name="site_key_saved">已保存私钥 (%1$s)</string>
+    <string name="site_key_saved_unknown">已保存私钥</string>
+    <string name="site_pwd_hint_ftp">密码留空 = 保持原密码（编辑）或每次连接时询问；由系统密钥库加密保存</string>
+    <string name="site_err_key_missing">请先选择私钥文件（或编辑站点重新导入）</string>
+    <string name="site_err_key_read">无法读取私钥文件</string>
+    <string name="list_separator">、</string>
 </resources>
+
+
+
+
+
 
 
 
