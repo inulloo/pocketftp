@@ -205,7 +205,7 @@
     <string name="client_confirm_upload">Upload %1$d</string>
     <string name="client_selected_count">%1$d selected</string>
     <string name="client_download_confirm_title">Confirm download</string>
-    <string name="client_download_confirm_msg">Download %1$s to:\n%2$s\nA file with the same name will be overwritten.</string>
+    <string name="client_download_confirm_msg">Download %1$s to:\n%2$s</string>
     <string name="client_upload_confirm_title">Confirm upload</string>
     <string name="client_upload_confirm_msg">Upload %1$d file(s) to server folder:\n%2$s</string>
     <string name="client_upload_confirm_some_dirs">Folders are ignored; only files will be uploaded.</string>
@@ -234,7 +234,21 @@
     <string name="client_path_copied">Path copied: %1$s</string>
     <string name="client_default_path_fallback">Default path %1$s unavailable, opened / instead</string>
     <string name="title_logo_desc">PocketFTP title banner</string>
-</resources>
+    <!-- Same-name check before transfers: overwriting files or folders needs a second confirmation -->
+    <string name="client_overwrite_title">Overwrite confirmation</string>
+    <string name="client_overwrite_msg">%1$d same-name item(s) already exist at the destination. Continuing will overwrite them:</string>
+    <string name="client_overwrite_local_file">same-name local file exists</string>
+    <string name="client_overwrite_local_dir">same-name local folder exists</string>
+    <string name="client_overwrite_remote_file">same-name remote file exists</string>
+    <string name="client_overwrite_remote_dir">same-name remote folder exists</string>
+    <string name="client_overwrite_confirm">Overwrite</string>
+    <string name="client_overwrite_required">A same-name item exists at the destination; not overwritten: %1$s</string>
+    <string name="client_overwrite_delete_failed">Could not remove the existing item; not overwritten: %1$s</string>
+    <string name="client_conflict_check_failed">Could not check the destination for same-name items; transfer cancelled: %1$s</string>
+    <string name="client_log_overwrite_remote">Overwriting remote same-name item (confirmed): %1$s</string>
+    <string name="client_log_overwrite_remote_dir">Removing remote same-name folder before upload: %1$s</string>
+    <string name="client_log_overwrite_local">Overwriting local same-name item: %1$s</string>
+    <string name="client_log_conflict_check_failed">Same-name check failed: %1$s</string></resources>
 
 
 

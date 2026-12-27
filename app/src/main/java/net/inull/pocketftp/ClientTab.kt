@@ -905,7 +905,7 @@ class ClientTab(
 
     // ================= 下载（确认 → 逐个下载到本地栏当前目录） =================
 
-    /** 单击文件或「下载所选」的公共入口：先弹确认框（列出目标路径，提示会覆盖同名文件）。 */
+    /** 单击文件或「下载所选」的公共入口：先弹下载确认（列出目标路径），确认后再查本地同名项，有冲突时再问是否覆盖。 */
     private fun confirmDownload(targets: List<RemoteFile>, fromSelection: Boolean) {
         if (guardBusy()) return
         val files = targets.filter { !it.isDirectory }
@@ -918,7 +918,7 @@ class ClientTab(
         AlertDialog.Builder(activity)
             .setTitle(R.string.client_download_confirm_title)
             .setMessage(lines + more)
-            .setPositiveButton(R.string.client_download) { _, _ -> startDownload(files, fromSelection) }
+            .setPositiveButton(R.string.client_download) { _, _ -> scanDownloadThen(files, fromSelection) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -932,7 +932,7 @@ class ClientTab(
         confirmDownload(files, fromSelection = true)
     }
 
-    private fun startDownload(files: List<RemoteFile>, fromSelection: Boolean) {
+    private fun startDownload(files: List<RemoteFile>, fromSelection: Boolean, overwrite: Boolean = false) {
         busy = true
         tvTransferStatus.visibility = View.VISIBLE
         tvTransferStatus.text = activity.getString(R.string.client_downloading, files.first().name, "0%")
@@ -943,13 +943,18 @@ class ClientTab(
         io.execute {
             var ok = 0
             var lastErr: String? = null
-            var lastOk = 0L
             for (f in files) {
                 val local = File(localDir, f.name)
                 val remote = childPath(f.name)
                 FtpLog.client(activity.getString(R.string.client_log_download_start, f.name))
                 try {
-                    if (local.exists()) local.delete()
+                    if (local.exists()) {
+                        // 同名项（文件或文件夹）必须已被用户确认覆盖，否则拒绝写入
+                        if (!overwrite) throw FtpEngineException(activity.getString(R.string.client_overwrite_required, f.name))
+                        val removed = if (local.isDirectory) deleteLocalTree(local) else local.delete()
+                        if (!removed && local.exists()) throw FtpEngineException(activity.getString(R.string.client_overwrite_delete_failed, f.name))
+                        FtpLog.client(activity.getString(R.string.client_log_overwrite_local, f.name), FtpLog.Level.WARN)
+                    }
                     var lastPost = 0L
                     engine.download(remote, local, { d, t ->
                         val now = System.currentTimeMillis()
@@ -959,7 +964,6 @@ class ClientTab(
                         }
                     }) { false }
                     ok++
-                    lastOk = local.lastModified()
                     FtpLog.client(activity.getString(R.string.client_log_download_ok, remote, local.absolutePath), FtpLog.Level.OK)
                 } catch (t: Throwable) {
                     lastErr = t.message ?: t.javaClass.simpleName
@@ -992,7 +996,7 @@ class ClientTab(
         AlertDialog.Builder(activity)
             .setTitle(R.string.client_upload_confirm_title)
             .setMessage(msg)
-            .setPositiveButton(R.string.client_upload) { _, _ -> startUpload(files) }
+            .setPositiveButton(R.string.client_upload) { _, _ -> scanUploadThen(files) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -1006,7 +1010,94 @@ class ClientTab(
         confirmUpload(localEntries.filter { localSelected.contains(it.absolutePath) && !it.isDirectory })
     }
 
-    private fun startUpload(sources: List<File>) {
+    // ---------- 传输前同名检查与「覆盖确认」 ----------
+
+    private fun overwriteLabel(remote: Boolean, isDirectory: Boolean): Int = when {
+        remote && isDirectory -> R.string.client_overwrite_remote_dir
+        remote -> R.string.client_overwrite_remote_file
+        isDirectory -> R.string.client_overwrite_local_dir
+        else -> R.string.client_overwrite_local_file
+    }
+
+    /** 二级对话框：逐项标明目标侧同名的是文件还是文件夹；取消则什么都不做，点「覆盖」才回调 [onConfirm]。 */
+    private fun askOverwrite(conflicts: List<TransferConflict>, remote: Boolean, onConfirm: () -> Unit) {
+        val ctx = activity
+        val lines = conflicts.take(8).joinToString("\n") { c ->
+            "• ${c.name}（${ctx.getString(overwriteLabel(remote, c.isDirectory))}）"
+        } + if (conflicts.size > 8) "\n… +${conflicts.size - 8}" else ""
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.client_overwrite_title)
+            .setMessage(ctx.getString(R.string.client_overwrite_msg, conflicts.size) + "\n\n" + lines)
+            .setPositiveButton(R.string.client_overwrite_confirm) { _, _ -> onConfirm() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** 下载：在本地目标目录里找同名项（文件或文件夹），无冲突直接下载，有冲突先问是否覆盖。 */
+    private fun scanDownloadThen(files: List<RemoteFile>, fromSelection: Boolean) {
+        val conflicts = TransferConflicts.find(files.map { it.name }, TransferConflicts.localEntries(localDir))
+        if (conflicts.isEmpty()) startDownload(files, fromSelection)
+        else askOverwrite(conflicts, remote = false) { startDownload(files, fromSelection, overwrite = true) }
+    }
+
+    /** 上传：在 IO 线程向服务器取当前目录的实时列表做同名检查；取不到列表则取消传输，绝不跳过检查直接传。 */
+    private fun scanUploadThen(sources: List<File>) {
+        busy = true
+        io.execute {
+            val conflicts: List<TransferConflict>
+            try {
+                val existing = TransferConflicts.remoteEntries(engine.list(currentPath))
+                conflicts = TransferConflicts.find(sources.map { it.name }, existing)
+            } catch (t: Throwable) {
+                val detail = t.message ?: t.javaClass.simpleName
+                FtpLog.client(activity.getString(R.string.client_log_conflict_check_failed, detail), FtpLog.Level.ERROR)
+                ui { busy = false; toast(activity.getString(R.string.client_conflict_check_failed, detail)) }
+                return@execute
+            }
+            ui {
+                busy = false
+                if (conflicts.isEmpty()) startUpload(sources)
+                else askOverwrite(conflicts, remote = true) { startUpload(sources, overwrite = true) }
+            }
+        }
+    }
+
+    /** 递归删除本地文件/目录；返回目标是否已不存在。 */
+    private fun deleteLocalTree(target: File): Boolean {
+        if (target.isDirectory) target.listFiles()?.forEach { deleteLocalTree(it) }
+        return target.delete() || !target.exists()
+    }
+
+    private fun joinRemote(dir: String, name: String): String = if (dir == "/") "/$name" else "$dir/$name"
+
+    /** 递归删除远端目录 [dir] 里的全部内容（目录本身由调用方再 delete）。 */
+    private fun deleteRemoteTree(dir: String) {
+        for (e in engine.list(dir)) {
+            val path = joinRemote(dir, e.name)
+            if (e.isDirectory) { deleteRemoteTree(path); engine.delete(path, true) }
+            else engine.delete(path, false)
+        }
+    }
+
+    /**
+     * 单个上传文件写入前的远端同名处置（[remoteName] 是写入远端后的名字）：
+     * - 未确认覆盖（overwrite=false）却发现同名项 → 抛错拒绝写入（防扫描后目标侧并发变化）；
+     * - 已确认且同名项是文件夹 → 递归删除该远端目录，再由引擎写入同名文件；
+     * - 已确认且同名项是文件 → 交给引擎覆盖（FTP STOR / SFTP put）。
+     */
+    private fun prepareRemoteUploadTarget(remoteName: String, remotePath: String, overwrite: Boolean) {
+        val existing = runCatching { engine.list(currentPath) }.getOrNull()?.firstOrNull { it.name == remoteName } ?: return
+        if (!overwrite) throw FtpEngineException(activity.getString(R.string.client_overwrite_required, remoteName))
+        if (existing.isDirectory) {
+            FtpLog.client(activity.getString(R.string.client_log_overwrite_remote_dir, remotePath), FtpLog.Level.WARN)
+            deleteRemoteTree(remotePath)
+            engine.delete(remotePath, true)
+        } else {
+            FtpLog.client(activity.getString(R.string.client_log_overwrite_remote, remotePath), FtpLog.Level.WARN)
+        }
+    }
+
+    private fun startUpload(sources: List<File>, overwrite: Boolean = false) {
         busy = true
         tvTransferStatus.visibility = View.VISIBLE
         tvTransferStatus.text = activity.getString(R.string.client_uploading, sources.first().name, "0%")
@@ -1019,6 +1110,7 @@ class ClientTab(
                 val remote = childPath(file.name)
                 FtpLog.client(activity.getString(R.string.client_log_upload_start, file.name, remote))
                 try {
+                    prepareRemoteUploadTarget(file.name, remote, overwrite)
                     var lastPost = 0L
                     engine.upload(file, remote, { d, t ->
                         val now = System.currentTimeMillis()
@@ -1050,23 +1142,56 @@ class ClientTab(
         if (total > 0) "${done * 100 / total}% · ${CommonsNetFtpClient.humanSize(done)}"
         else CommonsNetFtpClient.humanSize(done)
 
-    /** 由 MainActivity 的系统文件选择器（支持多选）回调转入；逐个上传到当前目录。 */
+    /**
+     * 由 MainActivity 的系统文件选择器（支持多选）回调转入。
+     * 先在 IO 线程解析显示名并向远端取实时列表做同名检查：无冲突直接上传；有冲突先在 UI 线程弹「覆盖确认」，确认后才逐个上传。
+     */
     fun onUploadPicked(uris: List<Uri>) {
         if (uris.isEmpty() || guardBusy()) return
         busy = true
         tvTransferStatus.visibility = View.VISIBLE
         io.execute {
+            val stamp = System.currentTimeMillis()
+            val names = uris.mapIndexed { index, uri -> queryDisplayName(uri) ?: "upload_${stamp}_$index.bin" }
+            val conflicts: List<TransferConflict>
+            try {
+                val existing = TransferConflicts.remoteEntries(engine.list(currentPath))
+                conflicts = TransferConflicts.find(names, existing)
+            } catch (t: Throwable) {
+                val detail = t.message ?: t.javaClass.simpleName
+                FtpLog.client(activity.getString(R.string.client_log_conflict_check_failed, detail), FtpLog.Level.ERROR)
+                ui {
+                    busy = false
+                    tvTransferStatus.visibility = View.GONE
+                    toast(activity.getString(R.string.client_conflict_check_failed, detail))
+                }
+                return@execute
+            }
+            ui {
+                busy = false
+                tvTransferStatus.visibility = View.GONE
+                if (conflicts.isEmpty()) startPickedUpload(uris, names, stamp, overwrite = false)
+                else askOverwrite(conflicts, remote = true) { startPickedUpload(uris, names, stamp, overwrite = true) }
+            }
+        }
+    }
+
+    /** 系统选择器选中的文件（先复制到缓存临时文件）逐个上传；[overwrite] 表示用户已确认覆盖同名项。 */
+    private fun startPickedUpload(uris: List<Uri>, names: List<String>, stamp: Long, overwrite: Boolean) {
+        busy = true
+        tvTransferStatus.visibility = View.VISIBLE
+        io.execute {
             var ok = 0
             var lastError: String? = null
-            val stamp = System.currentTimeMillis()
             for ((index, uri) in uris.withIndex()) {
-                val name = queryDisplayName(uri) ?: "upload_${stamp}_$index.bin"
+                val name = names[index]
                 val tmp = File(activity.cacheDir, "upload_${stamp}_${index}_$name")
                 try {
                     activity.contentResolver.openInputStream(uri)?.use { ins ->
                         tmp.outputStream().use { out -> ins.copyTo(out) }
                     } ?: throw java.io.IOException(activity.getString(R.string.client_read_uri_failed))
                     val remote = childPath(name)
+                    prepareRemoteUploadTarget(name, remote, overwrite)
                     ui { tvTransferStatus.text = activity.getString(R.string.client_uploading, name, "0%") }
                     var lastPost = 0L
                     engine.upload(tmp, remote, { d, t ->

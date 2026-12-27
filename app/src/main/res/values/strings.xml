@@ -212,7 +212,7 @@
     <string name="client_confirm_upload">上传 %1$d 项</string>
     <string name="client_selected_count">已选 %1$d 项</string>
     <string name="client_download_confirm_title">下载确认</string>
-    <string name="client_download_confirm_msg">将下载 %1$s 到：\n%2$s\n目标位置已有同名文件，将被覆盖。</string>
+    <string name="client_download_confirm_msg">将下载 %1$s 到：\n%2$s</string>
     <string name="client_upload_confirm_title">上传确认</string>
     <string name="client_upload_confirm_msg">将上传 %1$d 个文件到服务器目录：\n%2$s</string>
     <string name="client_upload_confirm_some_dirs">文件夹已忽略，只会上传文件。</string>
@@ -241,7 +241,21 @@
     <string name="client_path_copied">已复制路径：%1$s</string>
     <string name="client_default_path_fallback">默认路径 %1$s 不可用，已打开 /</string>
     <string name="title_logo_desc">掌上 FTP 标题图</string>
-</resources>
+    <!-- 传输前同名检查：目标位置已有同名文件或文件夹时必须二次确认 -->
+    <string name="client_overwrite_title">覆盖确认</string>
+    <string name="client_overwrite_msg">目标位置已有 %1$d 个同名项，继续将覆盖它们：</string>
+    <string name="client_overwrite_local_file">本地已有同名文件</string>
+    <string name="client_overwrite_local_dir">本地已有同名文件夹</string>
+    <string name="client_overwrite_remote_file">远端已有同名文件</string>
+    <string name="client_overwrite_remote_dir">远端已有同名文件夹</string>
+    <string name="client_overwrite_confirm">覆盖</string>
+    <string name="client_overwrite_required">目标位置已存在同名项，未覆盖：%1$s</string>
+    <string name="client_overwrite_delete_failed">无法删除同名项，未覆盖：%1$s</string>
+    <string name="client_conflict_check_failed">无法检查目标位置是否有同名项，已取消传输：%1$s</string>
+    <string name="client_log_overwrite_remote">已确认覆盖远端同名项：%1$s</string>
+    <string name="client_log_overwrite_remote_dir">删除远端同名目录后写入：%1$s</string>
+    <string name="client_log_overwrite_local">覆盖本地同名项：%1$s</string>
+    <string name="client_log_conflict_check_failed">同名检查失败：%1$s</string></resources>
 
 
 
