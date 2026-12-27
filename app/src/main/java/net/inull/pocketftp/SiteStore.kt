@@ -197,7 +197,7 @@ class SiteStore(
     private fun encode(s: Site): String = listOf(
         s.id, s.name, s.host, s.port.toString(), s.user,
         if (s.passive) "1" else "0", s.charset, s.remark, s.lastUsedAt.toString(), s.createdAt.toString(),
-        s.protocol, s.authMode, s.keyName,
+        s.protocol, s.authMode, s.keyName, s.defaultPath,
     ).joinToString("\t") { enc(it) }
 
     private fun decode(line: String): Site? {
@@ -217,6 +217,8 @@ class SiteStore(
                 authMode = p.getOrNull(11)?.takeIf { it.isNotBlank() }
                     ?: if (legacyKey) Site.AUTH_KEY else Site.AUTH_PASSWORD,
                 keyName = p.getOrNull(12) ?: "",
+                // 第 14 列：默认远程路径；旧行缺列时回退到根目录
+                defaultPath = p.getOrNull(13)?.takeIf { it.isNotBlank() } ?: "/",
             )
         } catch (_: Throwable) {
             null

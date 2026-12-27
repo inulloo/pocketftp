@@ -23,6 +23,8 @@ data class Site(
     val authMode: String = AUTH_PASSWORD,
     /** 私钥文件名（仅展示用，不含路径；旧记录可能为空）。 */
     val keyName: String = "",
+    /** 连接成功后默认进入的远端目录，规范形式以 "/" 开头；旧记录默认 "/"。 */
+    val defaultPath: String = "/",
 ) {
     val isSftp: Boolean get() = protocol == PROTO_SFTP
     val usesKey: Boolean get() = authMode == AUTH_KEY
@@ -57,6 +59,17 @@ object SiteValidator {
         val p = portText.trim().toIntOrNull() ?: return ERR_PORT
         if (p !in 1..65535) return ERR_PORT
         return null
+    }
+
+    /**
+     * 规范远程路径：去首尾空白；空 → "/"；反斜杠转 '/'；无前导 '/' 则补上；
+     * 折叠重复 '/'、去掉 "." 段，并去掉末尾 '/'（根目录除外）。
+     */
+    fun normalizeRemotePath(raw: String): String {
+        val t = raw.trim().replace('\\', '/')
+        if (t.isEmpty()) return "/"
+        val segs = t.split('/').filter { it.isNotEmpty() && it != "." }
+        return if (segs.isEmpty()) "/" else "/" + segs.joinToString("/")
     }
 }
 

@@ -193,7 +193,49 @@
     <string name="site_err_key_missing">Choose a private key file first (or edit the site to import it again)</string>
     <string name="site_err_key_read">Cannot read the private key file</string>
     <string name="list_separator">,&#160;</string>
+    <!-- Dual-pane file manager (client) -->
+    <string name="client_pick_upload">Pick files</string>
+    <string name="client_local_title">Local</string>
+    <string name="client_choose_dir_short">Change</string>
+    <string name="client_choose_dir">Choose local folder</string>
+    <string name="client_use_dir">Use this folder</string>
+    <string name="client_local_summary">%1$d folders · %2$d files</string>
+    <string name="client_select_cancel">Cancel</string>
+    <string name="client_confirm_download">Download %1$d</string>
+    <string name="client_confirm_upload">Upload %1$d</string>
+    <string name="client_selected_count">%1$d selected</string>
+    <string name="client_download_confirm_title">Confirm download</string>
+    <string name="client_download_confirm_msg">Download %1$s to:\n%2$s\nA file with the same name will be overwritten.</string>
+    <string name="client_upload_confirm_title">Confirm upload</string>
+    <string name="client_upload_confirm_msg">Upload %1$d file(s) to server folder:\n%2$s</string>
+    <string name="client_upload_confirm_some_dirs">Folders are ignored; only files will be uploaded.</string>
+    <string name="client_upload_done">Uploaded %1$d file(s)</string>
+    <string name="client_upload_failed">Upload failed: %1$s</string>
+    <string name="client_download_done">Downloaded %1$d file(s) to %2$s</string>
+    <string name="client_download_failed">Download failed: %1$s</string>
+    <string name="client_select_none">Select a file first</string>
+    <string name="client_local_empty">This folder is empty or unreadable</string>
+    <string name="client_more">More</string>
+    <string name="client_log_download_start">Download %1$s…</string>
+    <string name="client_log_download_ok">Downloaded %1$s → %2$s</string>
+    <string name="client_log_download_fail">Download failed %1$s: %2$s</string>
+    <string name="client_log_upload_start">Upload %1$s → %2$s…</string>
+    <string name="client_log_upload_ok">Uploaded %1$s → %2$s</string>
+    <string name="client_log_upload_fail">Upload failed %1$s: %2$s</string>    <string name="client_rename_exists">An item with that name already exists</string>
+    <string name="client_local_rename_invalid">Invalid name: must not be empty, contain / or \\, or be . or ..</string>
+    <string name="client_local_rename_failed">Rename failed</string>
+    <string name="client_delete_failed">Delete failed</string>
+    <string name="client_local_delete_file_msg">Delete local file "%1$s"? This cannot be undone.</string>
+    <string name="client_local_delete_dir_msg">Delete folder "%1$s" and everything inside it? This cannot be undone.</string>
+    <string name="client_log_local_rename">Renamed %1$s → %2$s</string>
+    <string name="client_log_local_delete">Deleted local %1$s</string>
+    <string name="site_field_default_path">Default remote path (empty = /)</string>
+    <string name="client_copy_path">Copy path</string>
+    <string name="client_path_copied">Path copied: %1$s</string>
+    <string name="client_default_path_fallback">Default path %1$s unavailable, opened / instead</string>
+    <string name="title_logo_desc">PocketFTP title banner</string>
 </resources>
+
 
 
 

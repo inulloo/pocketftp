@@ -150,6 +150,15 @@
                 android:maxLength="16" />
         </LinearLayout>
 
+        <!-- 默认远程路径：纯文本，可直接编辑或粘贴；留空表示根目录 / -->
+        <EditText
+            android:id="@+id/etSiteDefaultPath"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/site_field_default_path"
+            android:inputType="textUri"
+            android:singleLine="true" />
+
         <EditText
             android:id="@+id/etSiteRemark"
             android:layout_width="match_parent"

@@ -32,13 +32,14 @@ class SiteStoreAndLogTest {
         val s = store.add(Site(name = "RP4b", host = "192.168.89.6", port = 22, user = "root", protocol = Site.PROTO_SFTP, authMode = Site.AUTH_KEY), null)
         store.saveKey(s.id, "-----BEGIN OPENSSH PRIVATE KEY-----\nfake\n-----END OPENSSH PRIVATE KEY-----", "", "id_ed25519")
 
-        // 清单行必须是 13 列，最后三列依次是 protocol、authMode、keyName
+        // 清单行必须是 14 列：10 基本列 + protocol、authMode、keyName、defaultPath
         val line = File(dir, "sites.dat").readLines().first { !it.startsWith("pocketftp-sites") }
         val cols = line.split("\t")
-        assertEquals(13, cols.size)
+        assertEquals(14, cols.size)
         assertEquals("sftp", cols[10])
         assertEquals("key", cols[11])
         assertEquals("id_ed25519", cols[12])
+        assertEquals("%2F", cols[13])   // 默认 "/" 经 URLEncoder 编码
 
         val reloaded = SiteStore(File(dir, "sites.dat"), File(dir, "secrets"), FakeCrypto()).sites.value.single()
         assertEquals(Site.PROTO_SFTP, reloaded.protocol)
@@ -47,7 +48,31 @@ class SiteStoreAndLogTest {
         assertEquals("root", reloaded.user)
         assertEquals(22, reloaded.port)
         assertEquals("id_ed25519", reloaded.keyName)
+        assertEquals("/", reloaded.defaultPath)
         assertTrue(File(dir, "secrets/${s.id}.key").exists())
+    }
+
+    @Test
+    fun defaultPath_roundTripsAndLegacyRowsDefaultToRoot() {
+        val dir = Files.createTempDirectory("site-store-defaultpath").toFile()
+        val store = SiteStore(File(dir, "sites.dat"), File(dir, "secrets"), FakeCrypto())
+        val s = store.add(Site(name = "Web", host = "10.0.0.9", port = 22, user = "root", protocol = Site.PROTO_SFTP, defaultPath = "/var/www"), null)
+        assertEquals("/var/www", SiteStore(File(dir, "sites.dat"), File(dir, "secrets"), FakeCrypto()).sites.value.single().defaultPath)
+        store.update(s.copy(defaultPath = "/srv/data"), null)
+        val reloaded = SiteStore(File(dir, "sites.dat"), File(dir, "secrets"), FakeCrypto()).sites.value.single()
+        assertEquals("/srv/data", reloaded.defaultPath)
+        assertEquals(Site.PROTO_SFTP, reloaded.protocol)
+
+        // 上一版的 13 列行（没有 defaultPath 列）读出应回退到 "/"
+        val d2 = Files.createTempDirectory("site-store-13col").toFile()
+        val id = "old-13-col-site"
+        val row = listOf(id, "OldNas", "10.0.0.2", "21", "ftp", "1", "UTF-8", "", "0", "1", "ftp", "password", "")
+            .joinToString("\t") { java.net.URLEncoder.encode(it, "UTF-8") }
+        File(d2, "sites.dat").writeText("pocketftp-sites v2\n$row\n")
+        val old = SiteStore(File(d2, "sites.dat"), File(d2, "secrets"), FakeCrypto()).sites.value.single()
+        assertEquals("/", old.defaultPath)
+        assertEquals(Site.PROTO_FTP, old.protocol)
+        assertEquals(Site.AUTH_PASSWORD, old.authMode)
     }
 
     @Test
@@ -150,6 +175,21 @@ class SiteStoreAndLogTest {
         assertEquals(SiteValidator.ERR_PORT, SiteValidator.errorOf("n", "h", "abc"))
         assertNull(SiteValidator.errorOf("n", "ftp://192.168.1.5/", "21"))
         assertEquals("192.168.1.5", SiteValidator.normalizeHost(" ftp://192.168.1.5/ "))
+    }
+
+    @Test
+    fun normalizeRemotePath_rules() {
+        assertEquals("/", SiteValidator.normalizeRemotePath(""))
+        assertEquals("/", SiteValidator.normalizeRemotePath("   "))
+        assertEquals("/", SiteValidator.normalizeRemotePath("/"))
+        assertEquals("/", SiteValidator.normalizeRemotePath("///"))
+        assertEquals("/", SiteValidator.normalizeRemotePath("/."))
+        assertEquals("/pub", SiteValidator.normalizeRemotePath("pub"))
+        assertEquals("/pub/data", SiteValidator.normalizeRemotePath("  pub/data/  "))
+        assertEquals("/pub/data", SiteValidator.normalizeRemotePath("/pub//data/"))
+        assertEquals("/pub/data", SiteValidator.normalizeRemotePath("\\pub\\data\\"))
+        assertEquals("/a/b", SiteValidator.normalizeRemotePath("/./a/./b"))
+        assertEquals("/a b/c", SiteValidator.normalizeRemotePath("/a b/c"))
     }
 }
 

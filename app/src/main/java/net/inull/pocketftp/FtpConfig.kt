@@ -34,3 +34,19 @@ data class FtpConfig(
         const val DEFAULT_PORT = 2121
     }
 }
+
+/**
+ * 客户端偏好（与服务器配置分开存，但复用同一个 app_prefs 文件）。
+ * 目前只有本地栏的当前目录：退出/重启后回到上次浏览的位置；为空表示用默认目录。
+ */
+object ClientPrefs {
+    private const val PREFS = "app_prefs"
+    private const val KEY_LOCAL_DIR = "client_local_dir"
+
+    fun localDir(context: android.content.Context): String? =
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(KEY_LOCAL_DIR, null)
+
+    fun saveLocalDir(context: android.content.Context, path: String) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putString(KEY_LOCAL_DIR, path).apply()
+    }
+}

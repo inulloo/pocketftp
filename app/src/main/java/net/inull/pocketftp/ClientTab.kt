@@ -1,5 +1,7 @@
 package net.inull.pocketftp
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
@@ -15,6 +17,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -77,8 +80,34 @@ class ClientTab(
     private val btnMkdir: Button = activity.findViewById(R.id.btnMkdir)
     private val btnRefresh: Button = activity.findViewById(R.id.btnRefresh)
 
+    // 本地栏
+    private val btnLocalUp: Button = activity.findViewById(R.id.btnLocalUp)
+    private val btnLocalRefresh: Button = activity.findViewById(R.id.btnLocalRefresh)
+    private val btnChooseDir: Button = activity.findViewById(R.id.btnChooseDir)
+    private val tvLocalPath: TextView = activity.findViewById(R.id.tvLocalPath)
+    private val tvLocalSummary: TextView = activity.findViewById(R.id.tvLocalSummary)
+    private val rvLocalFiles: RecyclerView = activity.findViewById(R.id.rvLocalFiles)
+
+    // 勾选操作条
+    private val actionBar: LinearLayout = activity.findViewById(R.id.actionBar)
+    private val tvSelectInfo: TextView = activity.findViewById(R.id.tvSelectInfo)
+    private val btnCancelSelect: Button = activity.findViewById(R.id.btnCancelSelect)
+    private val btnConfirmDownload: Button = activity.findViewById(R.id.btnConfirmDownload)
+    private val btnConfirmUpload: Button = activity.findViewById(R.id.btnConfirmUpload)
+
     private val siteAdapter = SiteAdapter()
     private val fileAdapter = FileAdapter()
+    private val localAdapter = LocalAdapter()
+
+    // ---- 双栏文件管理状态 ----
+    /** 远端（服务器）栏勾选的文件名；长按条目进入勾选模式。 */
+    private val remoteSelected = linkedSetOf<String>()
+    /** 本地栏勾选的文件绝对路径。 */
+    private val localSelected = linkedSetOf<String>()
+    /** 只要任一栏有勾选就处于“勾选模式”：此时单击条目为切换勾选。 */
+    private val selectionMode: Boolean get() = remoteSelected.isNotEmpty() || localSelected.isNotEmpty()
+    private var localDir: File = resolveInitialLocalDir()
+    private var localEntries: List<LocalEntry> = emptyList()
 
     private var currentSite: Site? = null
     private var currentPath: String = "/"
@@ -90,6 +119,8 @@ class ClientTab(
         rvSites.adapter = siteAdapter
         rvRemoteFiles.layoutManager = LinearLayoutManager(activity)
         rvRemoteFiles.adapter = fileAdapter
+        rvLocalFiles.layoutManager = LinearLayoutManager(activity)
+        rvLocalFiles.adapter = localAdapter
         tvDirSummary = activity.findViewById(R.id.tvDirSummary)
         btnSort = activity.findViewById(R.id.btnSort)
         btnSort.setOnClickListener {
@@ -102,6 +133,7 @@ class ClientTab(
                 }
             )
             renderFiles()
+            renderLocal()
         }
 
         btnAddSite.setOnClickListener { showSiteDialog(null, false) }
@@ -114,6 +146,13 @@ class ClientTab(
         }
         btnMkdir.setOnClickListener { askMkdir() }
 
+        btnLocalUp.setOnClickListener { LocalBrowser.parentOf(localDir)?.let { openLocalDir(it) } }
+        btnLocalRefresh.setOnClickListener { loadLocalEntries(); renderLocal() }
+        btnChooseDir.setOnClickListener { showDirChooser() }
+        btnCancelSelect.setOnClickListener { clearSelection() }
+        btnConfirmDownload.setOnClickListener { confirmDownloadSelected() }
+        btnConfirmUpload.setOnClickListener { confirmUploadSelected() }
+
         activity.lifecycleScope.launch {
             store.sites.collect { list ->
                 siteAdapter.submit(list.map { SiteRow(it, store.hasStoredPassword(it.id)) })
@@ -122,6 +161,8 @@ class ClientTab(
                 rvSites.visibility = if (empty) View.GONE else View.VISIBLE
             }
         }
+        loadLocalEntries()
+        renderLocal()
         showBrowser(false)
     }
 
@@ -223,6 +264,8 @@ class ClientTab(
         val tvPwdHint: TextView = view.findViewById(R.id.tvSitePwdHint)
         val cbPassive: CheckBox = view.findViewById(R.id.cbSitePassive)
         val etCharset: EditText = view.findViewById(R.id.etSiteCharset)
+        // 默认远程路径：纯文本输入框（可直接编辑或粘贴），留空表示 /
+        val etDefaultPath: EditText = view.findViewById(R.id.etSiteDefaultPath)
         val etRemark: EditText = view.findViewById(R.id.etSiteRemark)
         val tvError: TextView = view.findViewById(R.id.tvSiteError)
         val rgProtocol: android.widget.RadioGroup = view.findViewById(R.id.rgSiteProtocol)
@@ -243,6 +286,7 @@ class ClientTab(
             etUser.setText(existing.user)
             cbPassive.isChecked = existing.passive
             etCharset.setText(existing.charset)
+            etDefaultPath.setText(existing.defaultPath)
             etRemark.setText(existing.remark)
             if (existing.isSftp) rbSftp.isChecked = true
             if (existing.usesKey) rbAuthKey.isChecked = true
@@ -318,7 +362,8 @@ class ClientTab(
             }
             val prot = if (sftp) Site.PROTO_SFTP else Site.PROTO_FTP
             val auth = if (keyMode) Site.AUTH_KEY else Site.AUTH_PASSWORD
-            val base = existing?.copy(name = name, host = host, port = portText.toInt(), user = etUser.text.toString().trim().ifEmpty { "anonymous" }, passive = cbPassive.isChecked, charset = etCharset.text.toString().trim().ifEmpty { "UTF-8" }, remark = etRemark.text.toString().trim()) ?: Site(name = name, host = host, port = portText.toInt(), user = etUser.text.toString().trim().ifEmpty { "anonymous" }, passive = cbPassive.isChecked, charset = etCharset.text.toString().trim().ifEmpty { "UTF-8" }, remark = etRemark.text.toString())
+            val defaultPath = SiteValidator.normalizeRemotePath(etDefaultPath.text.toString())
+            val base = existing?.copy(name = name, host = host, port = portText.toInt(), user = etUser.text.toString().trim().ifEmpty { "anonymous" }, passive = cbPassive.isChecked, charset = etCharset.text.toString().trim().ifEmpty { "UTF-8" }, remark = etRemark.text.toString().trim(), defaultPath = defaultPath) ?: Site(name = name, host = host, port = portText.toInt(), user = etUser.text.toString().trim().ifEmpty { "anonymous" }, passive = cbPassive.isChecked, charset = etCharset.text.toString().trim().ifEmpty { "UTF-8" }, remark = etRemark.text.toString(), defaultPath = defaultPath)
             return base.copy(protocol = prot, authMode = auth)
         }
 
@@ -420,16 +465,41 @@ class ClientTab(
                 } else {
                     chosen.connect(site, password)
                 }
-                val list = chosen.list("/")
+                // 默认远程路径：先列该目录；不存在/无权限等失败时回退根目录并在日志与 toast 中提示
+                val wanted = SiteValidator.normalizeRemotePath(site.defaultPath)
+                var fellBack = false
+                val startPath: String
+                val list: List<RemoteFile>
+                if (wanted == "/") {
+                    startPath = "/"
+                    list = chosen.list("/")
+                } else {
+                    var first: List<RemoteFile>? = null
+                    try {
+                        first = chosen.list(wanted)
+                    } catch (t: Throwable) {
+                        val why = t.message ?: t.javaClass.simpleName
+                        FtpLog.client("⚠ 默认路径 $wanted 不可用（$why），已回到 /", FtpLog.Level.WARN)
+                    }
+                    if (first != null) {
+                        startPath = wanted
+                        list = first
+                    } else {
+                        fellBack = true
+                        startPath = "/"
+                        list = chosen.list("/")
+                    }
+                }
                 ui {
                     busy = false
                     store.touch(site.id)
                     currentSite = site
-                    currentPath = "/"
+                    currentPath = startPath
                     files = list
                     showBrowser(true)
                     renderFiles()
-                    toast(activity.getString(R.string.client_connected, site.name))
+                    if (fellBack) toast(activity.getString(R.string.client_default_path_fallback, wanted))
+                    else toast(activity.getString(R.string.client_connected, site.name))
                 }
             } catch (t: Throwable) {
                 val detail = t.message ?: t.javaClass.simpleName
@@ -491,6 +561,7 @@ class ClientTab(
         btnUp.isEnabled = currentPath != "/"
         val dirs = files.count { it.isDirectory }
         tvDirSummary.text = activity.getString(R.string.client_dir_summary, dirs, files.size - dirs)
+        updateActionBar()
     }
 
     private fun refreshRemote() {
@@ -526,6 +597,7 @@ class ClientTab(
                     busy = false
                     currentPath = path
                     files = list
+                    remoteSelected.clear()
                     renderFiles()
                 }
             } catch (t: Throwable) {
@@ -546,8 +618,10 @@ class ClientTab(
         }
 
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
+            val cb: CheckBox = v.findViewById(R.id.cbRemoteSelect)
             val name: TextView = v.findViewById(R.id.tvFileName)
             val meta: TextView = v.findViewById(R.id.tvFileMeta)
+            val more: TextView = v.findViewById(R.id.btnRemoteMore)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
@@ -557,76 +631,421 @@ class ClientTab(
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val f = items[position]
+            holder.cb.visibility = if (selectionMode) View.VISIBLE else View.GONE
+            holder.cb.isChecked = remoteSelected.contains(f.name)
+            holder.more.visibility = if (selectionMode) View.GONE else View.VISIBLE
             holder.name.text = if (f.isDirectory) "📁 ${f.name}" else "📄 ${f.name}"
             holder.meta.text = if (f.isDirectory) activity.getString(R.string.client_label_dir) else CommonsNetFtpClient.humanSize(f.size)
             holder.itemView.setOnClickListener {
-                if (f.isDirectory) navigateTo(childPath(f.name)) else askDownload(f)
-            }
-            holder.itemView.setOnLongClickListener {
-                if (f.isDirectory) {
-                    AlertDialog.Builder(activity)
-                        .setTitle(f.name)
-                        .setItems(arrayOf(activity.getString(R.string.client_rename), activity.getString(R.string.client_delete))) { _, which ->
-                            if (which == 0) askRename(f) else askDelete(f)
-                        }.show()
-                } else {
-                    AlertDialog.Builder(activity)
-                        .setTitle(f.name)
-                        .setItems(
-                            arrayOf(
-                                activity.getString(R.string.client_download),
-                                activity.getString(R.string.client_rename),
-                                activity.getString(R.string.client_delete),
-                            )
-                        ) { _, which ->
-                            when (which) {
-                                0 -> askDownload(f)
-                                1 -> askRename(f)
-                                2 -> askDelete(f)
-                            }
-                        }.show()
+                when {
+                    selectionMode -> toggleRemoteSelection(f)
+                    f.isDirectory -> navigateTo(childPath(f.name))
+                    // 单击文件不再直接下载，而是先弹确认框（提示会覆盖本地同名文件）
+                    else -> confirmDownload(listOf(f), fromSelection = false)
                 }
+            }
+            // 长按进入勾选模式（并勾上当前条目）；之后单击条目即切换勾选
+            holder.itemView.setOnLongClickListener {
+                remoteSelected.add(f.name)
+                renderFiles()
                 true
             }
+            holder.more.setOnClickListener { showRemoteMenu(holder.more, f) }
         }
     }
 
-    // ================= 文件操作 =================
+    /** 条目右侧「⋮」：下载（仅文件）/ 复制路径（仅目录）/ 重命名 / 删除。 */
+    private fun showRemoteMenu(anchor: View, f: RemoteFile) {
+        val pm = PopupMenu(activity, anchor)
+        if (!f.isDirectory) pm.menu.add(0, 1, 0, R.string.client_download)
+        if (f.isDirectory) pm.menu.add(0, 4, 0, R.string.client_copy_path)
+        pm.menu.add(0, 2, 1, R.string.client_rename)
+        pm.menu.add(0, 3, 2, R.string.client_delete)
+        pm.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> confirmDownload(listOf(f), fromSelection = false)
+                2 -> askRename(f)
+                3 -> askDelete(f)
+                4 -> copyPath(childPath(f.name))
+            }
+            true
+        }
+        pm.show()
+    }
 
-    private fun askDownload(f: RemoteFile) {
-        if (guardBusy()) return
-        val dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: activity.filesDir
-        val local = File(dir, f.name)
-        if (local.exists()) local.delete()
-        val remote = childPath(f.name)
-        busy = true
-        tvTransferStatus.visibility = View.VISIBLE
-        tvTransferStatus.text = activity.getString(R.string.client_downloading, f.name, "0%")
-        var lastPost = 0L
-        io.execute {
-            try {
-                engine.download(remote, local, { d, t ->
-                    val now = System.currentTimeMillis()
-                    if (now - lastPost >= 150) {
-                        lastPost = now
-                        ui { tvTransferStatus.text = activity.getString(R.string.client_downloading, f.name, progressText(d, t)) }
-                    }
-                }) { false }
-                ui {
-                    busy = false
-                    tvTransferStatus.visibility = View.GONE
-                    toast(activity.getString(R.string.client_downloaded, local.absolutePath))
+    /** 把目录的完整路径写入系统剪贴板，并 toast + 记日志确认。 */
+    private fun copyPath(path: String) {
+        val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("path", path))
+        toast(activity.getString(R.string.client_path_copied, path))
+        FtpLog.client(activity.getString(R.string.client_path_copied, path))
+    }
+
+    // ================= 勾选与本地栏 =================
+
+    private fun resolveInitialLocalDir(): File {
+        val fallbacks = listOfNotNull(activity.getExternalFilesDir(null), activity.filesDir)
+        return LocalBrowser.resolve(ClientPrefs.localDir(activity), fallbacks)
+    }
+
+    private fun loadLocalEntries() {
+        localEntries = LocalBrowser.list(localDir, sortMode)
+    }
+
+    private fun renderLocal() {
+        localAdapter.submit(localEntries)
+        tvLocalPath.text = localDir.absolutePath
+        val dirs = localEntries.count { it.isDirectory }
+        tvLocalSummary.text = activity.getString(R.string.client_local_summary, dirs, localEntries.size - dirs)
+        btnLocalUp.isEnabled = LocalBrowser.parentOf(localDir) != null
+        updateActionBar()
+    }
+
+    private fun openLocalDir(dir: File) {
+        localDir = try { dir.canonicalFile } catch (_: Throwable) { dir.absoluteFile }
+        ClientPrefs.saveLocalDir(activity, localDir.absolutePath)
+        localSelected.clear()
+        loadLocalEntries()
+        renderLocal()
+    }
+
+    private fun toggleRemoteSelection(f: RemoteFile) {
+        if (!remoteSelected.remove(f.name)) remoteSelected.add(f.name)
+        renderFiles()
+    }
+
+    private fun toggleLocalSelection(e: LocalEntry) {
+        if (!localSelected.remove(e.absolutePath)) localSelected.add(e.absolutePath)
+        renderLocal()
+    }
+
+    private fun clearSelection() {
+        remoteSelected.clear()
+        localSelected.clear()
+        renderFiles()
+        renderLocal()
+    }
+
+    /** 底部操作条只在有勾选时出现；文字给出已选总数与两个动作各自的数量。 */
+    private fun updateActionBar() {
+        val show = selectionMode
+        actionBar.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        val rc = remoteSelected.size
+        val lc = localSelected.size
+        tvSelectInfo.text = activity.getString(R.string.client_selected_count, rc + lc)
+        btnConfirmDownload.visibility = if (rc > 0) View.VISIBLE else View.GONE
+        btnConfirmUpload.visibility = if (lc > 0) View.VISIBLE else View.GONE
+        btnConfirmDownload.text = activity.getString(R.string.client_confirm_download, rc)
+        btnConfirmUpload.text = activity.getString(R.string.client_confirm_upload, lc)
+    }
+
+    private inner class LocalAdapter : RecyclerView.Adapter<LocalAdapter.VH>() {
+        private var items: List<LocalEntry> = emptyList()
+
+        fun submit(list: List<LocalEntry>) {
+            items = list
+            notifyDataSetChanged()
+        }
+
+        inner class VH(v: View) : RecyclerView.ViewHolder(v) {
+            val cb: CheckBox = v.findViewById(R.id.cbLocalSelect)
+            val name: TextView = v.findViewById(R.id.tvLocalName)
+            val meta: TextView = v.findViewById(R.id.tvLocalMeta)
+            val more: TextView = v.findViewById(R.id.btnLocalMore)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+            VH(LayoutInflater.from(parent.context).inflate(R.layout.item_local_file, parent, false))
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val e = items[position]
+            holder.cb.visibility = if (selectionMode) View.VISIBLE else View.GONE
+            holder.cb.isChecked = localSelected.contains(e.absolutePath)
+            holder.more.visibility = if (selectionMode) View.GONE else View.VISIBLE
+            holder.name.text = if (e.isDirectory) "📁 ${e.name}" else "📄 ${e.name}"
+            holder.meta.text = if (e.isDirectory) activity.getString(R.string.client_label_dir) else CommonsNetFtpClient.humanSize(e.size)
+            holder.itemView.setOnClickListener {
+                when {
+                    selectionMode -> toggleLocalSelection(e)
+                    e.isDirectory -> openLocalDir(e.file)
+                    // 单击本地文件：先确认，再上传到当前远端目录
+                    else -> confirmUpload(listOf(e))
                 }
-            } catch (t: Throwable) {
+            }
+            holder.itemView.setOnLongClickListener {
+                localSelected.add(e.absolutePath)
+                renderLocal()
+                true
+            }
+            holder.more.setOnClickListener { showLocalMenu(holder.more, e) }
+        }
+    }
+
+    /** 本地条目右侧「⋮」：上传（仅文件）/ 复制路径（仅目录）/ 重命名 / 删除；只操作本机文件，不经过远端引擎。 */
+    private fun showLocalMenu(anchor: View, e: LocalEntry) {
+        val pm = PopupMenu(activity, anchor)
+        if (!e.isDirectory) pm.menu.add(0, 1, 0, R.string.client_upload)
+        if (e.isDirectory) pm.menu.add(0, 4, 0, R.string.client_copy_path)
+        pm.menu.add(0, 2, 1, R.string.client_rename)
+        pm.menu.add(0, 3, 2, R.string.client_delete)
+        pm.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> confirmUpload(listOf(e))
+                2 -> askLocalRename(e)
+                3 -> askLocalDelete(e)
+                4 -> copyPath(e.file.absolutePath)
+            }
+            true
+        }
+        pm.show()
+    }
+
+    /** 本地重命名：同目录内改名，带名称校验与同名检测；完成后刷新本地栏。 */
+    private fun askLocalRename(e: LocalEntry) {
+        askText(R.string.client_rename_title, R.string.client_rename_hint, e.name) { newName ->
+            if (newName.isEmpty() || newName == e.name) return@askText
+            if (!LocalBrowser.validateNewName(newName)) {
+                toast(activity.getString(R.string.client_local_rename_invalid))
+                return@askText
+            }
+            if (File(localDir, newName).exists()) {
+                toast(activity.getString(R.string.client_rename_exists))
+                return@askText
+            }
+            io.execute {
+                val ok = LocalBrowser.rename(localDir, e.name, newName)
                 ui {
-                    busy = false
-                    tvTransferStatus.visibility = View.GONE
-                    toast(activity.getString(R.string.client_transfer_failed, t.message ?: t.javaClass.simpleName))
+                    if (!ok) {
+                        toast(activity.getString(R.string.client_local_rename_failed))
+                    } else {
+                        FtpLog.client(activity.getString(R.string.client_log_local_rename, e.name, newName))
+                        localSelected.remove(e.absolutePath)
+                        loadLocalEntries()
+                        renderLocal()
+                    }
                 }
             }
         }
     }
 
+    /** 本地删除：文件删自身；目录连带其中全部内容一起删（确认框文案不同），完成后刷新本地栏。 */
+    private fun askLocalDelete(e: LocalEntry) {
+        val msgRes = if (e.isDirectory) R.string.client_local_delete_dir_msg else R.string.client_local_delete_file_msg
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.client_confirm_delete_title)
+            .setMessage(activity.getString(msgRes, e.name))
+            .setPositiveButton(R.string.client_delete) { _, _ ->
+                io.execute {
+                    val ok = LocalBrowser.delete(localDir, e.name, recursive = e.isDirectory)
+                    ui {
+                        if (!ok) {
+                            toast(activity.getString(R.string.client_delete_failed))
+                        } else {
+                            FtpLog.client(activity.getString(R.string.client_log_local_delete, e.name))
+                            localSelected.remove(e.absolutePath)
+                            loadLocalEntries()
+                            renderLocal()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** 更换本地目录：弹窗里逐级浏览，点「使用此目录」才把本地栏切过去。 */
+    private fun showDirChooser() {
+        var cur = localDir
+        val container = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 24)
+        }
+        val scroll = ScrollView(activity).apply { addView(container) }
+        lateinit var fill: (File) -> Unit
+        fill = { dir ->
+            container.removeAllViews()
+            container.addView(TextView(activity).apply {
+                text = dir.absolutePath
+                textSize = 13f
+                setTextColor(0xFF888888.toInt())
+                setPadding(0, 0, 0, 8)
+            })
+            val sub = dir.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name.lowercase() } ?: emptyList()
+            if (sub.isEmpty()) {
+                container.addView(TextView(activity).apply { text = activity.getString(R.string.client_local_empty) })
+            }
+            for (d in sub) {
+                container.addView(TextView(activity).apply {
+                    text = "📁 ${d.name}"
+                    textSize = 16f
+                    setPadding(0, 20, 0, 20)
+                    setOnClickListener { cur = d; fill(d) }
+                })
+            }
+        }
+        fill(cur)
+        val dlg = AlertDialog.Builder(activity)
+            .setTitle(R.string.client_choose_dir)
+            .setView(scroll)
+            .setPositiveButton(R.string.client_use_dir, null)
+            .setNeutralButton(R.string.client_up, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { openLocalDir(cur); dlg.dismiss() }
+            dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                LocalBrowser.parentOf(cur)?.let { cur = it; fill(cur) }
+            }
+        }
+        dlg.show()
+    }
+
+    // ================= 下载（确认 → 逐个下载到本地栏当前目录） =================
+
+    /** 单击文件或「下载所选」的公共入口：先弹确认框（列出目标路径，提示会覆盖同名文件）。 */
+    private fun confirmDownload(targets: List<RemoteFile>, fromSelection: Boolean) {
+        if (guardBusy()) return
+        val files = targets.filter { !it.isDirectory }
+        if (files.isEmpty()) {
+            toast(activity.getString(R.string.client_select_none))
+            return
+        }
+        val lines = files.take(8).joinToString("\n") { "• ${it.name} → ${File(localDir, it.name).absolutePath}" }
+        val more = if (files.size > 8) "\n… +${files.size - 8}" else ""
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.client_download_confirm_title)
+            .setMessage(lines + more)
+            .setPositiveButton(R.string.client_download) { _, _ -> startDownload(files, fromSelection) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmDownloadSelected() {
+        val files = files.filter { remoteSelected.contains(it.name) && !it.isDirectory }
+        if (files.isEmpty()) {
+            toast(activity.getString(R.string.client_select_none))
+            return
+        }
+        confirmDownload(files, fromSelection = true)
+    }
+
+    private fun startDownload(files: List<RemoteFile>, fromSelection: Boolean) {
+        busy = true
+        tvTransferStatus.visibility = View.VISIBLE
+        tvTransferStatus.text = activity.getString(R.string.client_downloading, files.first().name, "0%")
+        if (fromSelection) {
+            remoteSelected.clear()
+            renderFiles()
+        }
+        io.execute {
+            var ok = 0
+            var lastErr: String? = null
+            var lastOk = 0L
+            for (f in files) {
+                val local = File(localDir, f.name)
+                val remote = childPath(f.name)
+                FtpLog.client(activity.getString(R.string.client_log_download_start, f.name))
+                try {
+                    if (local.exists()) local.delete()
+                    var lastPost = 0L
+                    engine.download(remote, local, { d, t ->
+                        val now = System.currentTimeMillis()
+                        if (now - lastPost >= 150) {
+                            lastPost = now
+                            ui { tvTransferStatus.text = activity.getString(R.string.client_downloading, f.name, progressText(d, t)) }
+                        }
+                    }) { false }
+                    ok++
+                    lastOk = local.lastModified()
+                    FtpLog.client(activity.getString(R.string.client_log_download_ok, remote, local.absolutePath), FtpLog.Level.OK)
+                } catch (t: Throwable) {
+                    lastErr = t.message ?: t.javaClass.simpleName
+                    FtpLog.client(activity.getString(R.string.client_log_download_fail, f.name, lastErr), FtpLog.Level.ERROR)
+                }
+            }
+            ui {
+                busy = false
+                tvTransferStatus.visibility = View.GONE
+                loadLocalEntries()
+                renderLocal()
+                if (lastErr == null && files.size > 1) toast(activity.getString(R.string.client_download_done, ok, localDir.absolutePath))
+                if (lastErr != null) toast(activity.getString(R.string.client_download_failed, lastErr!!))
+                else if (files.size == 1) toast(activity.getString(R.string.client_downloaded, File(localDir, files.first().name).absolutePath))
+            }
+        }
+    }
+
+    // ================= 上传（确认 → 逐个上传到远端当前目录） =================
+
+    private fun confirmUpload(entries: List<LocalEntry>) {
+        if (guardBusy()) return
+        val files = entries.filter { !it.isDirectory }.map { it.file }
+        if (files.isEmpty()) {
+            toast(activity.getString(R.string.client_select_none))
+            return
+        }
+        val names = files.take(8).joinToString("\n") { "• ${it.name}" } + if (files.size > 8) "\n… +${files.size - 8}" else ""
+        val msg = activity.getString(R.string.client_upload_confirm_msg, files.size, currentPath) + "\n\n" + names
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.client_upload_confirm_title)
+            .setMessage(msg)
+            .setPositiveButton(R.string.client_upload) { _, _ -> startUpload(files) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmUploadSelected() {
+        val files = localEntries.filter { localSelected.contains(it.absolutePath) && !it.isDirectory }.map { it.file }
+        if (files.isEmpty()) {
+            toast(activity.getString(R.string.client_select_none))
+            return
+        }
+        confirmUpload(localEntries.filter { localSelected.contains(it.absolutePath) && !it.isDirectory })
+    }
+
+    private fun startUpload(sources: List<File>) {
+        busy = true
+        tvTransferStatus.visibility = View.VISIBLE
+        tvTransferStatus.text = activity.getString(R.string.client_uploading, sources.first().name, "0%")
+        localSelected.clear()
+        renderLocal()
+        io.execute {
+            var ok = 0
+            var lastErr: String? = null
+            for (file in sources) {
+                val remote = childPath(file.name)
+                FtpLog.client(activity.getString(R.string.client_log_upload_start, file.name, remote))
+                try {
+                    var lastPost = 0L
+                    engine.upload(file, remote, { d, t ->
+                        val now = System.currentTimeMillis()
+                        if (now - lastPost >= 150) {
+                            lastPost = now
+                            ui { tvTransferStatus.text = activity.getString(R.string.client_uploading, file.name, progressText(d, t)) }
+                        }
+                    }) { false }
+                    ok++
+                    FtpLog.client(activity.getString(R.string.client_log_upload_ok, file.name, remote), FtpLog.Level.OK)
+                } catch (t: Throwable) {
+                    lastErr = t.message ?: t.javaClass.simpleName
+                    FtpLog.client(activity.getString(R.string.client_log_upload_fail, file.name, lastErr), FtpLog.Level.ERROR)
+                }
+            }
+            val list = runCatching { engine.list(currentPath) }.getOrNull()
+            ui {
+                busy = false
+                tvTransferStatus.visibility = View.GONE
+                if (list != null) files = list
+                renderFiles()
+                renderLocal()
+                if (lastErr != null) toast(activity.getString(R.string.client_upload_failed, lastErr!!))
+                else toast(activity.getString(R.string.client_upload_done, ok))
+            }
+        }
+    }
     private fun progressText(done: Long, total: Long): String =
         if (total > 0) "${done * 100 / total}% · ${CommonsNetFtpClient.humanSize(done)}"
         else CommonsNetFtpClient.humanSize(done)
@@ -770,6 +1189,8 @@ class ClientTab(
         Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
     }
 }
+
+
 
 
 
