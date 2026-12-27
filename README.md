@@ -9,7 +9,7 @@ Android 上的局域网 FTP 工具：手机一键开 FTP，同一 Wi-Fi 下的�
 
 ## 截图
 
-> 0.6.2.8 实机截图（M2002J9E，Android 16）。顶部两页签（FTP 服务端 / FTP 客户端）+ 底部可折叠日志面板。
+> 实机截图（M2002J9E，Android 16）。顶部两页签（FTP 服务端 / FTP 客户端）+ 底部可折叠日志面板；01–06 摄于 0.6.2.8，07–09 摄于 0.6.5.3（客户端双栏）。
 
 | 服务运行中 | 服务未启动 |
 | --- | --- |
@@ -18,6 +18,12 @@ Android 上的局域网 FTP 工具：手机一键开 FTP，同一 Wi-Fi 下的�
 | <img src="docs/screenshots/03-client-sites.jpg" width="300" alt="站点列表"> | <img src="docs/screenshots/04-site-edit.jpg" width="300" alt="编辑站点"> |
 | **SFTP 已连接**（root + 私钥，TOFU 写入 known_hosts，日志逐条可查） | **English UI**（右上角 ⋮ → Language 即时切换，Tab 与语言保持） |
 | <img src="docs/screenshots/05-sftp-browser.jpg" width="300" alt="SFTP 已连接"> | <img src="docs/screenshots/06-english.jpg" width="300" alt="English UI"> |
+| **客户端 · 双栏文件管理**（0.6.5.3：上=远端 SFTP `/usr/local/share/myapp`，下=本地 `DCIM/Screenshots`，两侧均可 ⋮ / 刷新 / 排序） | **本地栏 ⋮ 菜单**（上传 / 重命名 / 删除；目录为 重命名 / 删除） |
+| --- | --- |
+| <img src="docs/screenshots/07-client-dualpane.jpg" width="300" alt="客户端双栏文件管理"> | <img src="docs/screenshots/08-local-menu.jpg" width="300" alt="本地栏菜单"> |
+| **传输前同名检查**（本地已有同名文件 → 覆盖确认，点取消则目标不动） | |
+| <img src="docs/screenshots/09-overwrite-confirm.jpg" width="300" alt="覆盖确认"> | |
+
 ## 特点
 
 **服务端**
