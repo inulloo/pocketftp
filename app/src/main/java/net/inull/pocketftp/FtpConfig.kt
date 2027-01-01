@@ -15,7 +15,7 @@ package net.inull.pocketftp
  * @property rootPath FTP 根目录的物理路径
  * @property permissions 权限快照
  * @property keepScreenOn 服务运行期间是否保持亮屏
- * @property bindAddress 绑定网卡 IPv4；空串表示监听全部网卡
+ * @property bindAddress 绑定网卡 IP（IPv4/IPv6）；空串表示未选择
  */
 data class FtpConfig(
     val port: Int,

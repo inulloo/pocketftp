@@ -200,6 +200,7 @@
     <string name="site_err_key_missing">请先选择私钥文件（或编辑站点重新导入）</string>
     <string name="site_err_key_read">无法读取私钥文件</string>
     <string name="list_separator">、</string>
+    <string name="network_ipv6">IPv6</string>
     <!-- 双栏文件管理（客户端） -->
     <string name="client_pick_upload">系统选择</string>
     <string name="client_local_title">本地</string>
@@ -255,7 +256,11 @@
     <string name="client_log_overwrite_remote">已确认覆盖远端同名项：%1$s</string>
     <string name="client_log_overwrite_remote_dir">删除远端同名目录后写入：%1$s</string>
     <string name="client_log_overwrite_local">覆盖本地同名项：%1$s</string>
-    <string name="client_log_conflict_check_failed">同名检查失败：%1$s</string></resources>
+    <string name="client_log_conflict_check_failed">同名检查失败：%1$s</string>
+    <string name="local_network_granted">已授予本地网络权限</string>
+    <string name="local_network_denied">未授予「本地网络」权限，局域网内的设备将无法连接本机（Android 17+ 需要）</string>
+</resources>
+
 
 
 

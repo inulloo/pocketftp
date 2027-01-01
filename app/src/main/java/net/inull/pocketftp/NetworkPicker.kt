@@ -9,7 +9,7 @@ import android.widget.Spinner
 /**
  * “网络/访问地址”下拉框的绑定器。
  *
- * 负责：枚举网络、恢复已保存选择、落盘默认项、生成 `ftp://ip:port（类型）` 文案、
+ * 负责：枚举网络（IPv4 + 可路由 IPv6）、恢复已保存选择、落盘默认项、生成 `ftp://ip:port（类型）` 文案、
  * 运行态禁用。Activity 只需在创建/回前台/端口变化时调用 [refresh] 或 [update]。
  *
  * @param activity 仅用于取字符串资源与构造 ArrayAdapter
@@ -42,7 +42,7 @@ class NetworkPicker(
     /** 只刷新文案/选中项，不重新枚举（端口变化、状态变化时用）。 */
     fun update(port: Int, editable: Boolean) = bind(port, editable)
 
-    /** 当前选中的 IPv4；没有可选网络时返回 null（监听全部网卡）。 */
+    /** 当前选中的 IP（IPv4 或 IPv6）；没有可选网络时返回 null。 */
     fun selectedIp(): String? = options.getOrNull(spinner.selectedItemPosition)?.ip
 
     private fun bind(port: Int, editable: Boolean) {
@@ -50,12 +50,19 @@ class NetworkPicker(
             listOf(activity.getString(R.string.address_unavailable))
         } else {
             options.map { option ->
-                val suffix = when {
-                    options.size == 1 -> ""
-                    option.isWifi -> "（${activity.getString(R.string.network_wifi)}）"
-                    else -> "（${activity.getString(R.string.network_mobile)}）"
+                val type = activity.getString(
+                    when {
+                        option.isWifi -> R.string.network_wifi
+                        else -> R.string.network_mobile
+                    }
+                )
+                // IPv6 地址在 URL 里要加方括号；IPv6 再标注一下，避免和同网卡的 IPv4 混淆
+                val suffix = if (options.size == 1) "" else {
+                    val v6 = if (option.isIpv6) " · ${activity.getString(R.string.network_ipv6)}" else ""
+                    "（$type$v6）"
                 }
-                "ftp://${option.ip}:$port$suffix"
+                val host = if (option.isIpv6) "[${option.ip}]" else option.ip
+                "ftp://$host:$port$suffix"
             }
         }
         val adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, labels)

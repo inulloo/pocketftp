@@ -49,6 +49,11 @@ object SiteValidator {
         val scheme = h.indexOf("://")
         if (scheme >= 0) h = h.substring(scheme + 3)
         h = h.substringBefore('/').trim()
+        // IPv6 字面量允许写成 [240e::1] 或 [240e::1]:2121，统一剥成裸地址（括号与端口由界面另给）
+        if (h.startsWith("[")) {
+            val end = h.indexOf(']')
+            if (end > 1) return h.substring(1, end)
+        }
         return h
     }
 

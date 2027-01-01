@@ -45,8 +45,9 @@ internal object FtpServerBuilder {
         val listenerFactory = ListenerFactory().apply {
             setPort(config.port)
             setIdleTimeout(IDLE_TIMEOUT_SECONDS)
-            // 选中网卡时只监听该 IP；空串保持 0.0.0.0（全部网卡）
-            if (config.bindAddress.isNotBlank()) setServerAddress(config.bindAddress)
+            // 只监听所选网卡的具体 IP（IPv4 或 IPv6）；无有效选择时不指定地址
+            val bind = config.bindAddress.trim()
+            if (bind.isNotEmpty()) setServerAddress(bind)
         }
         // 数据连接：固定 PASV 端口段，关闭 PASV 地址校验（Android 多网卡/热点场景更稳）
         val dataConnectionFactory = DataConnectionConfigurationFactory().apply {

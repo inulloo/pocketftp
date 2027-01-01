@@ -15,14 +15,14 @@ internal object PortGuard {
      * 探测端口能否绑定。
      *
      * @param port 端口号
-     * @param bindAddress 指定网卡 IP；空串表示所有网卡
+     * @param bindAddress 指定网卡 IP（IPv4/IPv6）；空串表示未指定（仅用于预检兜底）
      * @return true 表示可以绑定
      */
     fun isAvailable(port: Int, bindAddress: String?): Boolean = try {
         ServerSocket().use { socket ->
             // 与 MINA 保持一致：允许复用 TIME_WAIT 的地址，但仍在别的进程监听时失败
             socket.reuseAddress = true
-            val host = bindAddress?.takeIf { it.isNotBlank() } ?: "0.0.0.0"
+            val host = bindAddress?.trim()?.takeIf { it.isNotEmpty() } ?: "0.0.0.0"
             socket.bind(InetSocketAddress(host, port))
         }
         true

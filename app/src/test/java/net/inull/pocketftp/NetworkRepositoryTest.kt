@@ -1,6 +1,7 @@
 package net.inull.pocketftp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NetworkRepositoryTest {
@@ -45,5 +46,28 @@ class NetworkRepositoryTest {
     fun `isWifi only matches wlan prefix`() {
         assertEquals(true, wifi.isWifi)
         assertEquals(false, NetworkOption("eth0", "10.0.0.1").isWifi)
+    }
+    @Test
+    fun `only real network addresses are selectable - no wildcard all-interfaces entry`() {
+        val options = listOf(wifi, cell)
+        assertEquals(2, options.size)
+        assertEquals(wifi, options[0])
+        assertEquals(cell, options[1])
+        assertTrue(options.none { it.ip == "0.0.0.0" || it.ip == "*" })
+    }
+
+    @Test
+    fun `empty saved address falls back to first real network (wifi first)`() {
+        val options = listOf(wifi, cell)
+        assertEquals(0, indexOfSaved(options, ""))
+        assertEquals(0, indexOfSaved(options, wifi.ip))
+        assertEquals(1, indexOfSaved(options, cell.ip))
+    }
+
+    @Test
+    fun `legacy wildcard saved address no longer matches any option and falls back to wifi`() {
+        val options = listOf(wifi, cell)
+        assertEquals(0, indexOfSaved(options, "*"))
+        assertEquals(0, indexOfSaved(options, "0.0.0.0"))
     }
 }

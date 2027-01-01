@@ -28,6 +28,9 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.tabs.TabLayout
 
+/** Android 17（API 37）本地网络保护权限名；编译 SDK 未含常量时用字面量。 */
+private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+
 /**
  * 单页配置 + 启停 FTP 服务（薄 UI 层）。
  *
@@ -102,6 +105,24 @@ class MainActivity : AppCompatActivity() {
     /** Android 13+ 通知权限请求器；拒绝也不阻塞前台服务（通知会静默）。 */
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** 等本地网络权限授予后再继续启动。 */
+    private var pendingStartAfterLocalNet = false
+
+    /** Android 17（API 37）起，访问局域网（包括监听端口接收外部连接）需要运行时权限 ACCESS_LOCAL_NETWORK。 */
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                toast(getString(R.string.local_network_granted))
+                if (pendingStartAfterLocalNet) {
+                    pendingStartAfterLocalNet = false
+                    startServer()
+                }
+            } else {
+                pendingStartAfterLocalNet = false
+                toast(getString(R.string.local_network_denied))
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 应用内语言：系统 per-app locale 在部分 ROM/重装后不保留，这里用私有偏好兜底恢复
@@ -180,10 +201,16 @@ class MainActivity : AppCompatActivity() {
         val serverVisible = index == 0
         findViewById<View>(R.id.serverScroll).visibility = if (serverVisible) View.VISIBLE else View.GONE
         findViewById<View>(R.id.clientPanel).visibility = if (serverVisible) View.GONE else View.VISIBLE
+        // 客户端访问局域网/连接本机也需要该权限；切到客户端时主动申请
+        if (!serverVisible) ensureLocalNetworkPermission()
     }
 
     override fun onResume() {
         super.onResume()
+        if (pendingStartAfterLocalNet && hasLocalNetworkPermission()) {
+            pendingStartAfterLocalNet = false
+            startServer()
+        }
         updateKeepAliveStatus()
         updateStorageWarning()
         networkPicker.refresh(currentPort(), editable = !isServerActive())
@@ -477,6 +504,11 @@ class MainActivity : AppCompatActivity() {
 
     /** 校验输入、持久化配置并启动前台服务。 */
     private fun startServer(forceStart: Boolean = false) {
+        if (!hasLocalNetworkPermission()) {
+            pendingStartAfterLocalNet = true
+            localNetworkPermissionLauncher.launch(LOCAL_NETWORK_PERMISSION)
+            return
+        }
         if (!forceStart && !SystemCapabilities.hasAllFilesAccess()) {
             toast(getString(R.string.storage_guard_toast))
             openFirst(SystemCapabilities.allFilesAccessIntents(packageName))
@@ -557,6 +589,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
         toast(getString(R.string.error_open_settings))
+    }
+
+    private fun hasLocalNetworkPermission(): Boolean =
+        Build.VERSION.SDK_INT < 37 ||
+            ContextCompat.checkSelfPermission(this, LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    private fun ensureLocalNetworkPermission() {
+        if (!hasLocalNetworkPermission()) {
+            localNetworkPermissionLauncher.launch(LOCAL_NETWORK_PERMISSION)
+        }
     }
 
     /** Android 13+ 主动申请通知权限（前台服务通知需要）。 */

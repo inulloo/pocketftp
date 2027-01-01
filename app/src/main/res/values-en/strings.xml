@@ -193,6 +193,7 @@
     <string name="site_err_key_missing">Choose a private key file first (or edit the site to import it again)</string>
     <string name="site_err_key_read">Cannot read the private key file</string>
     <string name="list_separator">,&#160;</string>
+    <string name="network_ipv6">IPv6</string>
     <!-- Dual-pane file manager (client) -->
     <string name="client_pick_upload">Pick files</string>
     <string name="client_local_title">Local</string>
@@ -248,7 +249,11 @@
     <string name="client_log_overwrite_remote">Overwriting remote same-name item (confirmed): %1$s</string>
     <string name="client_log_overwrite_remote_dir">Removing remote same-name folder before upload: %1$s</string>
     <string name="client_log_overwrite_local">Overwriting local same-name item: %1$s</string>
-    <string name="client_log_conflict_check_failed">Same-name check failed: %1$s</string></resources>
+    <string name="client_log_conflict_check_failed">Same-name check failed: %1$s</string>
+    <string name="local_network_granted">Local network permission granted</string>
+    <string name="local_network_denied">Local network permission is not granted: devices on your LAN cannot connect to this phone (required on Android 17+).</string>
+</resources>
+
 
 
 
