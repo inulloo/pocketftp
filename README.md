@@ -3,7 +3,7 @@
 Android 上的局域网 FTP 工具：手机一键开 FTP，同一 Wi-Fi 下的电脑、平板、电视盒子可直接读写手机目录；内置 FTP / SFTP 客户端，手机也能连别的服务器。中文 / English 双语界面。
 
 - 包名：`net.inull.pocketftp`
-- 版本：`0.6.5.4`（versionCode 6）
+- 版本：`0.7.0.0`（versionCode 7）
 - minSdk 31（Android 12），targetSdk / compileSdk 37，Java 11
 - 许可：BSD-3-Clause
 
